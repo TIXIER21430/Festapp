@@ -1,11 +1,9 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
-import {createFestappClient,getFestappConnection} from "./lib/supabaseClient.js";
+import {festappClient as client,festappConnection as connection} from './lib/festappSession.js';
 import {readSharedSpace} from "./lib/supabaseSharedRead.js";
 import {saveTestSnapshot} from "./lib/supabaseTestSync.js";
 import {makeTestSyncPayload,sameTestPayload,testSyncText,testSyncRecordCount} from "./lib/testSyncPayload.js";
 
-const connection=getFestappConnection();
-const client=createFestappClient();
 
 export default function SharedAccess({data={},volunteerNeeds={},ecocupSettings,tillConfig={},onApplyRemote,readOnly=false}){
  const [email,setEmail]=useState("");
@@ -46,14 +44,14 @@ export default function SharedAccess({data={},volunteerNeeds={},ecocupSettings,t
   lock.current=true;setBusy(true);setStatus("");
   try{
    const {error}=await client.auth.signInWithPassword({email:email.trim(),password});
-   if(error)throw new Error("Connexion refusée. Vérifie l’e-mail et le mot de passe TEST.");
+   if(error)throw new Error("Connexion refusée. Vérifie l’e-mail et le mot de passe.");
    setPassword("");setSignedIn(true);
   }catch(error){setStatus("⚠ "+(error.message||"Connexion impossible."));}
   finally{lock.current=false;setBusy(false);}
  }
 
  async function checkAccess(){
-  if(!client||!signedIn||lock.current)return;
+  if(!client||!connection?.testMode||!signedIn||lock.current)return;
   lock.current=true;setBusy(true);
   try{
    const snapshot=await readSharedSpace(client,connection.spaceId);
@@ -163,18 +161,18 @@ export default function SharedAccess({data={},volunteerNeeds={},ecocupSettings,t
  async function logout(){
   if(!client||lock.current)return;
   lock.current=true;setBusy(true);
-  try{await client.auth.signOut();setSignedIn(false);setSyncOn(false);setRemote(null);base.current=null;setPassword("");setStatus("Déconnecté de Supabase TEST. Tu peux continuer en local.");}
+  try{const {error}=await client.auth.signOut();if(error)throw error;setSignedIn(false);setSyncOn(false);setRemote(null);base.current=null;setPassword("");setStatus("Compte déconnecté.");}
   catch{setStatus("⚠ Déconnexion impossible.");}
   finally{lock.current=false;setBusy(false);}
  }
 
  return <section className="panel shared-access" aria-label="Sauvegarde et synchronisation Supabase">
-  <div className="shared-cloud-heading"><div><span className="shared-cloud-kicker">☁️ Sauvegarde multi-appareils</span><h2>Mes fiches en sécurité</h2><p>Ordinateur et téléphone : une même copie après connexion et activation.</p></div><span className={"shared-sync-pill "+(syncOn?"ready":"offline")}>{syncOn?"✅ Synchronisé":connection?.testMode?"🧪 TEST à connecter":"🔒 Local uniquement"}</span></div>
-  {!client?<p className="shared-sync-warning">Connexion Supabase TEST indisponible sur cette version. Les fiches restent sur cet appareil ; télécharge régulièrement une sauvegarde ZIP.</p>:<>
-   <p className="shared-mode-note">🧪 Projet Supabase TEST isolé, sans paiement et sans accès pour les autres membres pour le moment. Les photos originales restent sur l’appareil.</p>
-   {!signedIn&&<form onSubmit={login} className="shared-login"><label>Adresse e-mail du compte TEST<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Mot de passe TEST<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy} type="submit">🔑 Me connecter</button></form>}
-   {!signedIn&&<p className="shared-help">Le compte TEST doit d’abord être créé et autorisé dans Supabase. Il est distinct de ta connexion ChatGPT.</p>}
-   {signedIn&&<div className="shared-actions"><span className="shared-session">✅ Compte TEST connecté</span><button type="button" className="secondary" disabled={busy} onClick={()=>void checkAccess()}>🔄 Vérifier les versions</button><button type="button" className="secondary" disabled={busy} onClick={logout}>Me déconnecter</button></div>}
+  <div className="shared-cloud-heading"><div><span className="shared-cloud-kicker">☁️ Sauvegarde multi-appareils</span><h2>Mes fiches en sécurité</h2><p>Ordinateur et téléphone : une même copie après connexion et activation.</p></div><span className={"shared-sync-pill "+(syncOn?"ready":"offline")}>{syncOn?"✅ Synchronisé":connection?.testMode?"🧪 TEST à connecter":client?"Espace du comité":"🔒 Local uniquement"}</span></div>
+  {!client?<p className="shared-sync-warning">Connexion Supabase indisponible sur cette version. Les fiches restent sur cet appareil ; télécharge régulièrement une sauvegarde ZIP.</p>:<>
+   <p className="shared-mode-note">{connection.testMode?"Projet Supabase TEST isolé.":"Connecte-toi avec ton compte du comité pour accéder à la comptabilité partagée."}</p>
+   {!signedIn&&<form onSubmit={login} className="shared-login"><label>Adresse e-mail<input type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>Mot de passe<input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/></label><button disabled={busy} type="submit">🔑 Me connecter</button></form>}
+   {!signedIn&&<p className="shared-help">Le compte doit d’abord être créé et autorisé dans Supabase. Il est distinct de ta connexion ChatGPT.</p>}
+   {signedIn&&<div className="shared-actions"><span className="shared-session">✅ Compte connecté</span>{connection.testMode&&<button type="button" className="secondary" disabled={busy} onClick={()=>void checkAccess()}>🔄 Vérifier les versions</button>}<button type="button" className="secondary" disabled={busy} onClick={logout}>Me déconnecter</button></div>}
    {remote&&<div className="shared-preview"><strong>Supabase TEST : {testSyncRecordCount(remote)} fiche(s) · révision {remote.revision}</strong><p>Cet appareil : {localCount} fiche(s). {syncOn?"Les modifications sont sauvegardées après chaque saisie.":"Choisis une version pour démarrer sans écraser les données par erreur."}</p><div className="shared-sync-actions"><button type="button" disabled={busy||readOnly||!live||syncOn} onClick={()=>void saveToCloud(false)}>☁️ Envoyer mes fiches vers Supabase</button><button type="button" className="secondary" disabled={busy||readOnly||syncOn} onClick={loadFromCloud}>📲 Récupérer la copie Supabase</button></div></div>}
    {status&&<p role="status" className={syncOn?"shared-sync-ok":"shared-sync-warning"}>{status}</p>}
    <p className="shared-help">⚠ En cas de conflit ou de coupure, tes saisies restent locales : vérifie les versions avant de reprendre. Une sauvegarde ZIP complète est recommandée. Aucun paiement SumUp ni IA payante.</p>
