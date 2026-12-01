@@ -57,9 +57,9 @@ export function accountingApi(client,spaceId){
     .eq('space_id',spaceId).eq('id',row.id).eq('kind','pending').select('id').maybeSingle());
    if(!result)throw new Error('Cette dépense a déjà été validée. Actualise le journal.');
   },
-  async setFund(folder,exercise,cents){
+  async setFund(folder,name,exercise,cents){
    checked(await client.rpc('festapp_set_accounting_fund',{
-    p_space:spaceId,p_folder:folder,p_exercise:Number(exercise),p_amount:cents
+    p_space:spaceId,p_folder:folder,p_name:name,p_exercise:Number(exercise),p_amount:cents
    }));
   },
   async attach(row,file){

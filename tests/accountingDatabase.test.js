@@ -51,7 +51,7 @@ test('migration PostgreSQL : isolation, r√¥les, exercice, rapprochements et acc√
  const object=(key,spaceId=space)=>db.query("insert into storage.objects values ('festapp-accounting-pdfs',$1)",[`${spaceId}/${key}.pdf`]);
  const ownEntries="select id,kind,amount_cents from festapp_accounting_entries order by id";
  const pdfs="select name from storage.objects";
- const fund=cents=>run(`select festapp_set_accounting_fund('${space}','event:halloween',2026,${cents})`);
+ const fund=cents=>run(`select festapp_set_accounting_fund('${space}','event:halloween','Halloween',2026,${cents})`);
  const attach=(id,name)=>db.query("update festapp_accounting_entries set file_name=$2 where id=$1",[id,name]);
 
  await login(editor);
@@ -75,7 +75,8 @@ test('migration PostgreSQL : isolation, r√¥les, exercice, rapprochements et acc√
  await run(`update festapp_accounting_entries set kind='expense',amount_cents=1100 where id='${pending}'`);
  await assert.rejects(run(`update festapp_accounting_entries set amount_cents=900 where id='${pending}'`),{code:'42501'});
  await fund(2000);await fund(3000);
- assert.equal((await run('select amount_cents from festapp_accounting_funds')).rows[0].amount_cents,3000);
+ assert.deepEqual((await run('select folder_name,amount_cents from festapp_accounting_funds')).rows,
+  [{folder_name:'Halloween',amount_cents:3000}]);
 
  await login(viewer);
  assert.equal((await run(ownEntries)).rows.length,6);

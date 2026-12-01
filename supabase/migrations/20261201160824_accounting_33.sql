@@ -31,6 +31,7 @@ create unique index festapp_accounting_one_relation_per_kind
 create table public.festapp_accounting_funds (
   space_id uuid not null references public.festapp_spaces(id),
   folder_key text not null check (folder_key like 'event:%' and length(folder_key) between 7 and 206),
+  folder_name text not null check (length(btrim(folder_name)) between 1 and 200),
   exercise integer not null check (exercise between 1900 and 2099),
   amount_cents integer not null check (amount_cents between 0 and 100000000),
   primary key (space_id,folder_key,exercise)
@@ -41,7 +42,7 @@ alter table public.festapp_accounting_funds enable row level security;
 revoke all on public.festapp_accounting_entries, public.festapp_accounting_funds from public, anon, authenticated;
 grant select, insert on public.festapp_accounting_entries, public.festapp_accounting_funds to authenticated;
 grant update (file_name, kind, amount_cents, booked_on) on public.festapp_accounting_entries to authenticated;
-grant update (amount_cents) on public.festapp_accounting_funds to authenticated;
+grant update (amount_cents, folder_name) on public.festapp_accounting_funds to authenticated;
 
 create policy accounting_entries_read on public.festapp_accounting_entries for select to authenticated
   using (exists (select 1 from public.festapp_members m
@@ -88,15 +89,15 @@ create policy accounting_funds_update on public.festapp_accounting_funds for upd
     where m.space_id = festapp_accounting_funds.space_id and m.user_id = (select auth.uid())
       and m.role in ('admin','editor')));
 
-create function public.festapp_set_accounting_fund(p_space uuid, p_folder text, p_exercise integer, p_amount integer)
+create function public.festapp_set_accounting_fund(p_space uuid, p_folder text, p_name text, p_exercise integer, p_amount integer)
 returns void language sql security invoker set search_path = '' as $$
-  insert into public.festapp_accounting_funds (space_id, folder_key, exercise, amount_cents)
-    values (p_space, p_folder, p_exercise, p_amount)
+  insert into public.festapp_accounting_funds (space_id, folder_key, folder_name, exercise, amount_cents)
+    values (p_space, p_folder, p_name, p_exercise, p_amount)
     on conflict (space_id, folder_key, exercise)
-    do update set amount_cents = excluded.amount_cents;
+    do update set amount_cents = excluded.amount_cents, folder_name = excluded.folder_name;
 $$;
-revoke all on function public.festapp_set_accounting_fund(uuid,text,integer,integer) from public, anon, authenticated;
-grant execute on function public.festapp_set_accounting_fund(uuid,text,integer,integer) to authenticated;
+revoke all on function public.festapp_set_accounting_fund(uuid,text,text,integer,integer) from public, anon, authenticated;
+grant execute on function public.festapp_set_accounting_fund(uuid,text,text,integer,integer) to authenticated;
 
 insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
   values ('festapp-accounting-pdfs','festapp-accounting-pdfs',false,20971520,array['application/pdf']);

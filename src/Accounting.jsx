@@ -72,7 +72,7 @@ export default function Accounting({ledger,events,legacy,scope,onConnect}){
  const insertion=useRef(null);
  const reportTable=useRef(null);
  const {api,ready,canWrite,entries,funds}=ledger;
- const folders=accountingFolders([...events,...ledger.events],entries);
+ const folders=accountingFolders([...events,...ledger.events],entries,funds);
  const report=exerciseReport(entries,exercise);
  const isEvent=folder.startsWith('event:');
  const statement=folder==='bank';
@@ -194,7 +194,7 @@ export default function Accounting({ledger,events,legacy,scope,onConnect}){
     <p>Fond de caisse de l’exercice <strong>{fund?euro(fund.amount_cents):'Non renseigné'}</strong></p>
     {canWrite&&<form key={`${folder}/${exercise}/${fund?.amount_cents}`} onSubmit={async e=>{
      e.preventDefault();const values=new FormData(e.currentTarget);
-     if(await act(()=>api.setFund(folder,exercise,accountingCents(values.get('amount'),{allowZero:true})),
+     if(await act(()=>api.setFund(folder,folders.get(folder),exercise,accountingCents(values.get('amount'),{allowZero:true})),
       'Fond de caisse enregistré.'))await ledger.refresh();
     }}><fieldset disabled={busy}>
      <Money label="Fond de caisse (€)" defaultValue={fund?(fund.amount_cents/100).toFixed(2):''}/>

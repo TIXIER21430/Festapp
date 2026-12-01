@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {File} from 'node:buffer';
-import {accountingCents,entryTotals,exerciseReport,legacyEntry,sharedTillRecords,unimportedEntries} from '../src/lib/accounting.js';
+import {accountingCents,accountingFolders,entryTotals,exerciseReport,legacyEntry,sharedTillRecords,unimportedEntries} from '../src/lib/accounting.js';
 import {validateAccountingPdf} from '../src/lib/accountingApi.js';
 import {listTillSales} from '../src/lib/tillSales.js';
 
@@ -42,4 +42,9 @@ test('seuls les fichiers PDF nommés, signés et dans la taille autorisée sont 
  await assert.rejects(validateAccountingPdf(new File(['pas un pdf'],'juin.pdf')),/PDF valide/);
  await assert.rejects(validateAccountingPdf(new File(['%PDF-1.7'],'juin.txt')),/PDF valide/);
  await assert.rejects(validateAccountingPdf({size:21*1024*1024,name:'grand.pdf'}),/20 Mo/);
+});
+
+test('un fonds seul rend visible une manifestation créée sur un autre appareil',()=>{
+ const funds=[{folder_key:'event:autre',folder_name:'Fête du village',amount_cents:1200,exercise:2026}];
+ assert.equal(accountingFolders([],[],funds).get('event:autre'),'Fête du village');
 });

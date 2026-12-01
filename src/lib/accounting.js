@@ -13,8 +13,9 @@ export const ENTRY_NAMES={
 export const eventFolder=id=>`event:${id}`;
 export const parisDate=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
 
-export function accountingFolders(events,entries=[]){
+export function accountingFolders(events,entries=[],funds=[]){
  const folders=new Map(Object.entries(ACCOUNTING_FOLDERS));
+ for(const row of funds)folders.set(row.folder_key,row.folder_name);
  for(const row of entries)if(row.folder_key.startsWith('event:'))folders.set(row.folder_key,row.folder_name);
  for(const event of events)if(event?.id&&event.values?.[0])folders.set(eventFolder(event.id),event.values[0]);
  return folders;
