@@ -1,3 +1,7 @@
+import Accounting from "./Accounting.jsx";
+import useAccounting from "./lib/useAccounting.js";
+import {accountingCents,eventFolder,parisDate,sharedTillRecords,sharedEventFinance,unimportedEntries} from "./lib/accounting.js";
+import {accountingFailure} from "./lib/accountingApi.js";
 import React,{useEffect,useRef,useState} from "react";
 import {createRoot} from "react-dom/client";
 import "./style.css";
@@ -82,7 +86,7 @@ const categories=[
 {key:"shifts",title:"Planning bénévoles",icon:"🕒",fields:["Bénévole","Créneau","Poste"]},
 {key:"feedback",title:"Retours",icon:"📝",fields:["Sujet du retour","Type","Remarque"]},
 {key:"recipes",title:"Recettes",icon:"🍲",fields:["Nom","Ingrédients","Préparation"]},
-{key:"finance",title:"Bilan financier",icon:"📊",fields:["Libellé","Montant (€)","Nature"]},
+{key:"finance",title:"Comptabilité",icon:"📊",fields:["Libellé","Montant (€)","Nature"]},
 {key:"equipment",title:"Matériel",icon:"🧰",fields:["Matériel","Quantité","Emplacement / prêt à"]},
 {key:"posts",title:"Communication & photos",icon:"📣",fields:["Titre de la publication","Texte Facebook","Statut"]},
 {key:"archives",title:"Archives & mémoire",icon:"🗂️",fields:["Document / souvenir","Année / manifestation","Notes utiles"]}
@@ -177,8 +181,14 @@ function App(){
  const tillImportRef=useRef(null);
  const [tillDraft,setTillDraft]=useState([]);
  const tillProducts=eventTillProducts(tillEvent,tillConfig);
- const tillSaleSummary=summarizeTillSales(data.finance||[],hubEventId);
- const tillSaleHistory=listTillSales(data.finance||[],hubEventId);
+ const ledger=useAccounting();
+ const tillEntries=[...unimportedEntries(data.finance||[],ledger.entries),...sharedTillRecords(ledger.entries)];
+ const reportData={...data,finance:[...unimportedEntries(data.finance||[],ledger.entries),...sharedEventFinance(ledger.entries)]};
+ const tillSaleSummary=summarizeTillSales(tillEntries,hubEventId);
+ const tillSaleHistory=listTillSales(tillEntries,hubEventId);
+ const tillAttempt=useRef(null);
+ const sharedExpenseAttempt=useRef(null);
+ const syncSettingsRef=useRef(null);
  const activeManifestation=eventOptions.find(event=>event.id===hubEventId);
  const [backupPreview,setBackupPreview]=useState("");
  const [restoreCandidate,setRestoreCandidate]=useState(null);
@@ -439,33 +449,84 @@ function App(){
   setData(next);
  }
  function addReportNote(values){appendReportRecord('feedback',createReportNote({id:crypto.randomUUID(),eventId:hubEventId,...values}));}
- function addReportExpense(values){appendReportRecord('finance',createPendingReportExpense({id:crypto.randomUUID(),eventId:hubEventId,...values}));}
- function updateTillCart(updater){setTillSaleStatus("");setTillCart(updater);recordingTillSaleRef.current=false;}
- function recordTillSale(method){
+ function requireAccountingWriter(){
+  if(!ledger.ready||!ledger.canWrite)throw new Error('Connecte-toi avec un compte habilité dans Plus et réglages, puis réessaie.');
+ }
+ function connectAccounting(){
+  openSettings();
+  window.requestAnimationFrame(()=>{
+   const section=syncSettingsRef.current;
+   if(section){section.open=true;section.scrollIntoView({block:'start'});section.querySelector('input')?.focus();}
+  });
+ }
+ async function addReportExpense(values){
+  const signature=JSON.stringify([hubEventId,values]);
+  if(sharedExpenseAttempt.current?.signature!==signature){
+   sharedExpenseAttempt.current={signature,id:crypto.randomUUID(),date:parisDate()};
+  }
+  const attempt=sharedExpenseAttempt.current;
+  const expense=createPendingReportExpense({id:attempt.id,eventId:hubEventId,...values});
+  if(ledger.api){
+   requireAccountingWriter();
+   await ledger.api.insert({id:expense.id,folder_key:eventFolder(hubEventId),folder_name:activeManifestation.values[0],
+    booked_on:attempt.date,title:expense.values[0],kind:'pending',amount_cents:accountingCents(expense.values[1])});
+   await ledger.refresh();
+  }else appendReportRecord('finance',expense);
+  sharedExpenseAttempt.current=null;
+ }
+ function updateTillCart(updater){if(recordingTillSaleRef.current)return;setTillSaleStatus("");setTillCart(updater);tillAttempt.current=null;}
+ async function recordTillSale(method){
   if(recordingTillSaleRef.current)return;
   recordingTillSaleRef.current=true;
   try{
    if(demoReadOnly)throw new Error("Données locales protégées en lecture seule.");
+   if(ledger.api){
+    requireAccountingWriter();
+    if(!tillAttempt.current||tillAttempt.current.eventId!==hubEventId){
+     const at=new Date().toISOString();
+     tillAttempt.current={eventId:hubEventId,receipt:createTillFinanceRecord({
+      id:crypto.randomUUID(),eventId:hubEventId,cart:tillCart,products:tillProducts,method,at
+     }),date:parisDate()};
+    }
+    const {receipt,date}=tillAttempt.current;
+    await ledger.api.insert({id:receipt.id,folder_key:eventFolder(hubEventId),folder_name:activeManifestation.values[0],
+     booked_on:date,title:receipt.values[0],kind:'till_sale',amount_cents:accountingCents(receipt.values[1]),
+     payment:receipt.values[2].split(' · ')[1]});
+    tillAttempt.current=null;setTillCart({});setTillSaleStatus('✅ Vente enregistrée dans le journal partagé.');
+    await ledger.refresh();
+    return;
+   }
    const receipt=createTillFinanceRecord({id:crypto.randomUUID(),eventId:hubEventId,cart:tillCart,products:tillProducts,method,at:new Date().toISOString()});
    const next={...data,finance:[...(data.finance||[]),receipt]};
    const stored=writeDemoStorage(localStorage,next);
    if(!stored.saved)throw new Error("Impossible de sauvegarder sur cet appareil. Le panier a été conservé : réessayez après avoir vérifié le stockage.");
    setData(next);setTillCart({});setTillSaleStatus("✅ Vente notée dans le bilan financier de cette manifestation. Paiement non effectué par FEST’APP.");
-  }catch(error){setTillSaleStatus("⚠ "+error.message);}
+  }catch(error){setTillSaleStatus("⚠ "+accountingFailure(error));}
   finally{recordingTillSaleRef.current=false;}
  }
- function cancelTillSale(saleId){
+ async function cancelTillSale(saleId){
   if(recordingTillSaleRef.current)return;
   try{
    if(demoReadOnly)throw new Error("Données locales protégées en lecture seule.");
-   const correction=createTillCorrectionRecord({id:crypto.randomUUID(),eventId:hubEventId,saleId,finance:data.finance||[],at:new Date().toISOString()});
+   const correction=createTillCorrectionRecord({id:crypto.randomUUID(),eventId:hubEventId,saleId,finance:tillEntries,at:new Date().toISOString()});
    if(!window.confirm("Annuler cette vente de "+correction.values[1].slice(1).replace('.',',')+" € ? Une écriture négative sera ajoutée au bilan sans effacer la vente initiale."))return;
    recordingTillSaleRef.current=true;
+   if(ledger.api){
+    requireAccountingWriter();
+    const sale=ledger.entries.find(row=>row.id===saleId&&row.kind==='till_sale');
+    if(!sale)throw new Error('Reprends cette ancienne vente dans la comptabilité partagée avant de l’annuler.');
+    await ledger.api.insert({id:correction.id,folder_key:sale.folder_key,folder_name:sale.folder_name,
+     booked_on:parisDate(),title:correction.values[0],kind:'till_refund',
+     amount_cents:sale.amount_cents,related_id:sale.id});
+    setTillSaleStatus('✅ Annulation enregistrée dans le journal partagé.');
+    await ledger.refresh();
+    return;
+   }
    const next={...data,finance:[...(data.finance||[]),correction]};
    const stored=writeDemoStorage(localStorage,next);
    if(!stored.saved)throw new Error("Sauvegarde impossible : la vente n'a pas été annulée. Vérifie l'espace disponible.");
    setData(next);setTillSaleStatus("✅ Vente annulée : l'écriture d'origine et sa correction restent dans le bilan.");
-  }catch(error){setTillSaleStatus("⚠ "+error.message);}
+  }catch(error){setTillSaleStatus("⚠ "+accountingFailure(error));}
   finally{recordingTillSaleRef.current=false;}
  }
  function downloadVolunteerNeeds(){const blob=new Blob([exportVolunteerNeeds(volunteerNeeds)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="festapp-besoins-benevoles.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
@@ -653,11 +714,12 @@ function App(){
  {meetingsOpen&&<Meetings data={data} onSave={saveMeetingData} readOnly={demoReadOnly} onClose={goToHome}/>}
   {!meetingsOpen&&!settingsOpen&&<>
   <ManifestationHub events={eventOptions} tasks={data.tasks||[]} selectedId={hubEventId} onSelect={selectManifestation} onBack={()=>selectManifestation('')} onOpenModule={openModule} onOpenTill={openTillForEvent} onOpenReport={openReportForEvent} tillOpen={tillOpen||reportOpen} onToggleTodo={toggleTaskDone} onAddTodo={addQuickTodo} onChecklist={addChecklistToEvent} readOnly={demoReadOnly} photoRevision={photoRefreshRevision}/>
-  {activeManifestation&&reportOpen&&<EventReport key={activeManifestation.id} eventId={activeManifestation.id} data={data} readOnly={demoReadOnly} onAddNote={addReportNote} onAddExpense={addReportExpense} onDraftChange={setReportDraftDirty} onClose={()=>{if(!allowDiscardDraft())return;setReportOpen(false);setReportDraftDirty(false);}}/>}
+  {activeManifestation&&reportOpen&&<EventReport key={activeManifestation.id} eventId={activeManifestation.id} data={reportData} readOnly={demoReadOnly} onAddNote={addReportNote} onAddExpense={addReportExpense} onDraftChange={setReportDraftDirty} onClose={()=>{if(!allowDiscardDraft())return;setReportOpen(false);setReportDraftDirty(false);}}/>}
   {activeManifestation&&tillOpen&&<EventTill eventName={activeManifestation.values[0]} onClose={()=>openTillForEvent(activeManifestation)} products={tillProducts} cart={tillCart} setCart={updateTillCart} onRecordSale={recordTillSale} onCancelSale={cancelTillSale} saleStatus={tillSaleStatus} saleSummary={tillSaleSummary} saleHistory={tillSaleHistory} readOnly={demoReadOnly} editing={tillEdit} onToggleEdit={()=>tillEdit?setTillEdit(false):openTillEditor()} draft={tillDraft} setDraft={setTillDraft} onSave={saveTillEditor} configWarning={tillConfigWarning} configReadOnly={!!initialTillConfig.warning} onImport={()=>tillImportRef.current?.click()} importRef={tillImportRef} onImportFile={importMenus}/>}
  </>}
  {settingsOpen&&<>
  <section className="festapp-settings-head"><button type="button" className="festapp-back-action" onClick={()=>setSettingsOpen(false)}>← Retour aux fêtes</button><h1>⚙ Plus et réglages</h1><p>Sauvegardes, documents et outils de gestion.</p><button type="button" onClick={openOwnerSetup}>✍️ Vérifier les fiches avant de les partager</button></section>
+ <button type="button" onClick={()=>openModule("finance")}>📊 Comptabilité du comité</button>
  <section className="quick-access" aria-label="Accès rapide aux modules">
   <div className="quick-access-title"><h2>⚡ Accès rapide</h2><span>Choisissez votre activité</span></div>
   <div className="quick-access-grid">
@@ -671,7 +733,7 @@ function App(){
     ["shopping","🛒","Achats",(data.shopping||[]).length+" articles"],
     ["stock","📦","Stock",(data.stock||[]).length+" fiches"],
     ["feedback","📝","Retours",(data.feedback||[]).length+" retours"],
-    ["finance","📊","Finances",(data.finance||[]).length+" écritures"],
+    ["finance","📊","Comptabilité","Bilan, factures et relevés"],
     ["equipment","🧰","Matériel",(data.equipment||[]).length+" fiches"],
     ["posts","📣","Communication",(data.posts||[]).length+" publications"],
     ["archives","🗂️","Archives",(data.archives||[]).length+" souvenirs"]
@@ -679,7 +741,7 @@ function App(){
   </div>
   {import.meta.env.VITE_FESTAPP_PRODUCTION_MODE!=='true'&&<p className="quick-access-note">Chiffres de démonstration de cet appareil uniquement · aucun stock partagé.</p>}
  </section>
- <FestivalSettings events={eventOptions} finance={data.finance||[]} archives={data.archives||[]} driveCatalog={driveCatalog} readOnly={demoReadOnly} onUpdate={updateFestival} onCreateEdition={createHistoricalEdition} onOpenFinance={eventId=>openModule('finance',eventId)} onOpenDrive={openDriveLibrary}/>
+ <FestivalSettings events={eventOptions} finance={reportData.finance} archives={data.archives||[]} driveCatalog={driveCatalog} readOnly={demoReadOnly} onUpdate={updateFestival} onCreateEdition={createHistoricalEdition} onOpenFinance={eventId=>openModule('finance',eventId)} onOpenDrive={openDriveLibrary}/>
  <section className="festapp-export-center" aria-label="Exports de FEST'APP">
   <h2>📤 Exports</h2>
   <p>Retrouve ici tous les téléchargements, quand tu en as besoin.</p>
@@ -727,7 +789,7 @@ function App(){
   {eventModuleShortcuts.map(key=>{const item=categories.find(category=>category.key===key);return <button type="button" key={key} aria-current={tab===key?'page':undefined} className={tab===key?'active':''} onClick={()=>openModule(key,scopeEvent.id)}>{item.icon} {item.title}</button>})}
  </nav>:<details className="festapp-other-modules"><summary>Changer de rubrique</summary><nav aria-label="Modules">{categories.map(c=><button type="button" key={c.key} className={tab===c.key?"active":""} onClick={()=>openModule(c.key)}>{c.icon} {c.title}</button>)}</nav></details>}
  <section className="panel module-panel" ref={modulePanelRef} tabIndex={-1} aria-label={current.title} data-directory={tab==="contacts"}><div className="heading"><h2>{current.icon} {current.title}</h2></div>
- {scopeEvent&&<div className="festapp-module-scope" role="status"><strong>🎉 {scopeEvent.values[0]} · Les nouvelles fiches sont automatiquement rattachées à cette fête.</strong></div>}
+ {scopeEvent&&tab!=="finance"&&<div className="festapp-module-scope" role="status"><strong>🎉 {scopeEvent.values[0]} · Les nouvelles fiches sont automatiquement rattachées à cette fête.</strong></div>}
  {tab==="shifts"&&scopeEvent&&<VolunteerPhotoPicker volunteers={volunteers} assignments={recordsForManifestation(data.shifts||[],"shifts",scopeEvent.id)} selectedName={moduleFormOpen?form[0]:""} readOnly={demoReadOnly} photoRevision={photoRefreshRevision} onSelect={chooseVolunteerForEvent} onAdd={openNewVolunteerForEvent}/>}
  {tab==="ecocups"&&<div className="note"><p><strong>Calcul local de démonstration uniquement — aucun stock partagé.</strong> Saisir les mouvements exactement sous la forme « entrée » ou « sortie », et une quantité entière positive.</p><div className="fields"><label>Stock initial de démonstration<input inputMode="numeric" disabled={demoReadOnly} value={ecocupOpening} onChange={e=>setEcocupOpening(e.target.value)}/></label><label>Seuil d'alerte<input inputMode="numeric" disabled={demoReadOnly} value={ecocupThreshold} onChange={e=>setEcocupThreshold(e.target.value)}/></label></div>{ecocupError?<p role="alert">⚠ Calcul impossible : {ecocupError}. Vérifiez les mouvements, sans les effacer.</p>:<div className={"ecocup-balance-card "+(ecocupSummary.alert?"ecocup-balance-alert":"ecocup-balance-ok")} role="status"><span className="ecocup-balance-icon" aria-hidden="true">{ecocupSummary.alert?"⚠️":"✅"}</span><div><strong className="ecocup-balance-count">{ecocupSummary.balance} écocups</strong><p>{ecocupSummary.alert?"Seuil atteint : prévoir au moins "+(ecocupSummary.minimumToClearAlert??"une quantité à vérifier")+" écocups supplémentaires.":"Stock de démonstration au-dessus du seuil."}</p><small>Calcul local uniquement · aucune réservation de stock réel</small></div></div>}</div>}
  {tab==="recipes"&&<details className="festapp-optional-tool" ref={recipeCalculatorRef}><summary>🧮 Calculer les quantités</summary><div className="note"><h3>🧮 Calculateur de quantités</h3><p>Les ingrédients doivent être saisis un par ligne (ex. : 250 g farine). Le calcul ne modifie jamais la recette originale.</p><label>Recette à calculer<select value={selectedRecipeId} onChange={e=>{setSelectedRecipeId(e.target.value);setRecipeOutput("");}}><option value="">Choisir une recette</option>{recordsForManifestation(data.recipes||[],"recipes",moduleScopeEventId).map(r=><option key={r.id} value={r.id}>{r.values[0]}</option>)}</select></label><div className="fields"><label>Recette prévue pour<input inputMode="numeric" value={recipeServings} onChange={e=>setRecipeServings(e.target.value)}/></label><label>Nombre de personnes souhaité<input inputMode="numeric" value={recipeTarget} onChange={e=>setRecipeTarget(e.target.value)}/></label></div><button type="button" disabled={!selectedRecipeId} onClick={()=>{try{const recipe=(data.recipes||[]).find(r=>r.id===selectedRecipeId);if(!recipe)throw new Error("Recette introuvable.");setRecipeOutput(scaleRecipeText(recipe.values[1],Number(recipeServings),Number(recipeTarget)))}catch(e){setRecipeOutput("⚠ "+e.message)}}}>Calculer les ingrédients</button>{recipeOutput&&<pre role="status" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{recipeOutput}</pre>}</div></details>}
@@ -737,6 +799,11 @@ function App(){
  {tab==="equipment"&&equipmentView==="loans"&&<EquipmentLoans data={data} onSave={saveMeetingData} readOnly={demoReadOnly}/>}
  {tab==="equipment"&&equipmentView==="inventory"&&<p className="festapp-equipment-hint">Touche un matériel pour voir sa fiche, modifier sa quantité ou ajouter sa photo.</p>}
  {tab==="archives"&&<p className="note">🗂️ Les documents d’origine restent dans le Drive. {driveCatalog?<a href="#drive-library" className="archive-drive-link" onClick={event=>{event.preventDefault();openDriveLibrary();}}>🔎 Rechercher parmi les {driveCatalog.files.length} documents du comité</a>:<a href={DRIVE_FOLDERS[0].url} className="archive-drive-link" target="_blank" rel="noopener noreferrer">📁 Ouvrir les dossiers des manifestations dans Google Drive</a>}. Vous pouvez aussi ajouter vos souvenirs et photos locales ci-dessous.</p>}
+ {tab==="finance"&&<Accounting key={moduleScopeEventId} ledger={ledger} events={eventOptions}
+  legacy={data.finance||[]} scope={moduleScopeEventId} onConnect={connectAccounting}/>}
+ {tab==="finance"&&<p className="note">{ledger.api
+  ?'Les anciennes fiches et leurs photos restent sur cet appareil. Pour les intégrer au bilan partagé, utilise « Reprendre les anciennes écritures ».'
+  :'Les anciennes fiches et leurs photos sont conservées sur cet appareil.'}</p>}
  {tab==="finance"&&<p className="note">🧾 Vous pouvez photographier les justificatifs en bas de cette rubrique, en gardant leur original sur cet appareil. La photo n’inscrit aucun montant automatiquement : saisissez puis contrôlez l’écriture ci-dessous.</p>}
  {tab==="contacts"&&<div className="festapp-directory-tools"><div className="festapp-directory-actions"><button type="button" className="festapp-directory-search-action" onClick={toggleContactSearch} aria-expanded={contactSearchOpen}>🔍 {contactSearchOpen?"Fermer":"Rechercher"}</button><button type="button" className="festapp-directory-add-action" disabled={demoReadOnly} onClick={openContactForm}>＋ Ajouter</button></div>{contactSearchOpen&&<label className="festapp-directory-search">Rechercher un contact<input ref={contactSearchRef} type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Nom, téléphone, e-mail…"/></label>}<div className="festapp-directory-filters"><label>Catégorie<select value={contactType} onChange={e=>setContactType(e.target.value)}><option value="tous">Tous les contacts</option><option value="bénévole">Bénévoles</option><option value="exposant">Exposants</option><option value="groupe">Groupes</option><option value="fournisseur">Fournisseurs</option><option value="intervenant">Intervenants</option><option value="sponsor">Sponsors</option></select></label><span role="status">{records.length} contact{records.length>1?"s":""}</span></div></div>}
  {tab==="equipment"&&equipmentView==="inventory"&&<div className="festapp-directory-tools"><div className="festapp-directory-actions"><button type="button" className="festapp-directory-search-action" aria-expanded={equipmentSearchOpen} onClick={toggleEquipmentSearch}>🔍 {equipmentSearchOpen?"Fermer":"Rechercher"}</button><button type="button" className="festapp-directory-add-action" disabled={demoReadOnly} onClick={openEquipmentForm}>＋ Ajouter</button></div>{equipmentSearchOpen&&<label className="festapp-directory-search">Rechercher du matériel<input ref={equipmentSearchRef} type="search" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Nom, emplacement…"/></label>}<p className="festapp-equipment-count" role="status">{records.length} matériel{records.length>1?"s":""}</p></div>}
