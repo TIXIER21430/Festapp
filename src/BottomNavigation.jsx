@@ -18,8 +18,9 @@ export default function BottomNavigation({onHome,onOpenModule,onSettings,setting
     ['todo','✅','À faire',onToggleOrgTodos],
     ['contacts','👥','Annuaire',()=>onOpenModule('contacts')],
     ['stock','📦','Stock',()=>onOpenModule('stock')],
+    ['finance','📊','Compta',()=>onOpenModule('finance')],
     ['settings','⚙️','Plus',onSettings]
-   ].map(([key,icon,label,action])=><button type="button" key={key} onClick={action} className={(key==='todo'&&orgTodosOpen)||(key==='settings'&&settingsOpen)?'active':''} aria-label={key==='todo'?'À faire pour l’organisation générale':key==='settings'?'Plus et réglages':label} aria-expanded={key==='todo'?orgTodosOpen:key==='settings'?settingsOpen:undefined}><span className="festapp-nav-icon" aria-hidden="true"><ModuleGlyph kind={key==='todo'?'tasks':key}/></span><small>{label}</small></button>)}
+   ].map(([key,icon,label,action])=><button type="button" key={key} onClick={action} className={(key==='todo'&&orgTodosOpen)||(key==='settings'&&settingsOpen)?'active':''} aria-label={key==='todo'?'À faire pour l’organisation générale':key==='settings'?'Plus et réglages':key==='finance'?'Comptabilité':label} aria-expanded={key==='todo'?orgTodosOpen:key==='settings'?settingsOpen:undefined}><span className="festapp-nav-icon" aria-hidden="true"><ModuleGlyph kind={key==='todo'?'tasks':key}/></span><small>{label}</small></button>)}
   </nav>
  </>;
 }
