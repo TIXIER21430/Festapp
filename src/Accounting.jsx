@@ -71,6 +71,7 @@ export default function Accounting({ledger,events,legacy,scope,onConnect}){
  const lock=useRef(false);
  const insertion=useRef(null);
  const reportTable=useRef(null);
+ const entryForm=useRef(null);
  const {api,ready,canWrite,entries,funds}=ledger;
  const folders=accountingFolders([...events,...ledger.events],entries,funds);
  const report=exerciseReport(entries,exercise);
@@ -96,6 +97,14 @@ export default function Accounting({ledger,events,legacy,scope,onConnect}){
  }
  function chooseFolder(key){
   setFolder(key);setNotice('');setKind(key==='income'?'revenue':'expense');
+ }
+
+ function openEntry(key){
+  chooseFolder(key);
+  requestAnimationFrame(()=>{
+   entryForm.current?.scrollIntoView({block:'center'});
+   entryForm.current?.elements.title?.focus({preventScroll:true});
+  });
  }
 
  async function add(e){
@@ -166,6 +175,11 @@ export default function Accounting({ledger,events,legacy,scope,onConnect}){
   {ledger.error&&<p role="alert" className="note">{ledger.error} <button type="button" onClick={ledger.refresh}>Réessayer</button></p>}
   {api&&ledger.signedIn&&!ready&&!ledger.error&&<p role="status">Chargement du journal partagé…</p>}
   {ready&&<>
+   {canWrite&&!folder&&<div className="accounting-controls" role="group" aria-label="Actions comptables">
+    <button type="button" onClick={()=>openEntry('misc')}>Ajouter une facture</button>
+    <button type="button" onClick={()=>openEntry('income')}>Enregistrer une recette</button>
+    <button type="button" onClick={()=>openEntry('bank')}>Déposer un relevé bancaire</button>
+   </div>}
    <div className="accounting-controls">
     <label>Exercice (année civile)<select value={exercise} onChange={e=>{setExercise(e.target.value);setNotice('');}}>
      {Array.from({length:200},(_,i)=>2099-i).map(year=><option key={year}>{year}</option>)}
@@ -201,7 +215,7 @@ export default function Accounting({ledger,events,legacy,scope,onConnect}){
      <button type="submit">Enregistrer le fond</button>
     </fieldset></form>}
    </div>}
-   {folder&&canWrite&&<form key={`${folder}/${exercise}`} onSubmit={add}>
+   {folder&&canWrite&&<form ref={entryForm} key={`${folder}/${exercise}`} onSubmit={add}>
     <fieldset disabled={busy}><legend>{statement?'Déposer un relevé bancaire':'Ajouter une écriture'}</legend>
      {!statement&&<label>Nature<select value={kind} onChange={e=>setKind(e.target.value)}>
       <option value="expense">Dépense / facture</option><option value="revenue">Recette</option>
