@@ -266,7 +266,7 @@ main{padding-bottom:110px}
 .festapp-todo-add-form{display:grid;grid-template-columns:1fr 185px;gap:10px;padding:12px;background:#e7f1ff;border-top:1px solid #c9d9ef}.festapp-todo-add-form label{font-size:13px;font-weight:850;color:#26436d}.festapp-todo-add-form input{background:#fff;color:#20344f;border:2px solid #b1c9e7;min-height:50px;font-size:15px}.festapp-todo-add-form>div{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}.festapp-todo-add-form button{min-height:45px;background:#157656}.festapp-todo-add-form .festapp-todo-cancel{background:#6d7794}
 .festapp-todo-status{padding:10px;background:#e4f8e9;border-radius:10px;font-weight:750}.festapp-todo-caption{font-size:12px;color:#607188;margin:12px 0 0}
 .festapp-checklist-add{margin:12px 0 0;background:#6446a6}
-.festapp-bottom-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:102;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:min(100%,850px);padding:8px max(9px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));gap:5px;background:#fff;border:2px solid #cad5e9;border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -10px 28px #111d3a30;overflow:visible}
+.festapp-bottom-nav{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:102;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,850px);padding:8px max(9px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));gap:5px;background:#fff;border:2px solid #cad5e9;border-bottom:0;border-radius:20px 20px 0 0;box-shadow:0 -10px 28px #111d3a30;overflow:visible}
 .festapp-bottom-nav button{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:59px;padding:6px 2px;background:transparent;color:#283c5f;border-radius:13px;white-space:normal}
 .festapp-bottom-nav button.active,.festapp-bottom-nav button:focus-visible{background:#dcecff;color:#174f8f}.festapp-bottom-nav button span{font-size:23px;line-height:1.1}.festapp-bottom-nav button small{font-size:11px;font-weight:900;white-space:nowrap}
 .festapp-org-overlay{position:fixed;inset:0;z-index:101;background:#15223b9f;display:flex;align-items:flex-end;justify-content:center;padding:12px 12px calc(78px + env(safe-area-inset-bottom))}
@@ -610,8 +610,72 @@ footer{display:none}
 .festapp-report-status{padding:11px 13px;margin:14px 0 0;border-radius:11px;color:#17476d;background:#dff3e9;font-size:14px;font-weight:750}
 @media(max-width:760px){.festapp-report-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.festapp-report-columns{grid-template-columns:1fr}}
 @media(max-width:500px){.festapp-event-report{padding:13px;border-radius:18px}.festapp-event-report-heading{gap:8px}.festapp-event-report-heading button{padding:8px;font-size:13px}.festapp-report-metrics>div{padding:11px;min-height:87px}.festapp-report-add,.festapp-report-export{padding:12px}.festapp-report-actions{grid-template-columns:1fr}}
+.festapp-workbench[data-event-scoped="true"] .volunteer-agenda > label {
+  display: none;
+}
 
-.accounting {display:grid;gap:1rem}
+/* Production sign-in: never render the app underneath this screen. */
+.festapp-auth-page{min-height:100vh;display:flex;align-items:center;justify-content:center;background:#101625;padding:24px;color:#23334c}
+.festapp-auth-card{width:min(100%,440px);background:#fff;border-radius:22px;padding:30px;box-shadow:0 18px 70px #0004}
+.festapp-auth-card h1{font-size:28px;margin:0 0 6px;color:#16243a}
+.festapp-auth-card h2{font-size:20px;margin:22px 0 14px}
+.festapp-auth-card p{font-size:15px;line-height:1.5}
+.festapp-auth-card form{display:grid;gap:12px}
+.festapp-auth-card label{display:grid;gap:6px;font-size:14px;font-weight:650}
+.festapp-auth-card input{width:100%;padding:13px;border:1px solid #bac5d8;border-radius:11px;background:#fff;color:#17233b}
+.festapp-auth-card button{padding:12px;border-radius:11px;background:#ec8c2e;color:#171c29;border:0;font-weight:750}
+.festapp-auth-card button.secondary{background:#e8edf4;color:#263c57}
+.festapp-auth-card small{display:block;margin-top:22px;line-height:1.4;color:#667387}
+.festapp-auth-strip{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 16px;background:#152036;color:#fff;font-size:12px}
+.festapp-auth-strip button{border:1px solid #71809a;background:transparent;color:#fff;border-radius:9px;padding:7px 11px}
+
+.festapp-meetings{margin:14px 0 24px;display:grid;gap:14px}.meeting-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.meeting-field{display:grid;align-content:start;gap:8px;padding:12px;border:1px solid #d6e0ee;border-radius:14px;background:#f5f8fc;color:#22344d}.meeting-field textarea{width:100%;min-height:100px;resize:vertical;font-size:16px;line-height:1.5}.meeting-wide{grid-column:1/-1}.meeting-history{display:grid;gap:8px}.meeting-history button{display:grid;text-align:left;gap:4px}.meeting-preview{border:1px solid #c8d9ee;border-radius:12px;padding:12px;overflow-wrap:anywhere}.meeting-preview p{white-space:pre-wrap}.festapp-meetings .note{white-space:pre-wrap}.festapp-meetings select{max-width:100%}@media(max-width:650px){.meeting-grid{grid-template-columns:1fr}.festapp-bottom-nav{gap:2px;padding-left:4px;padding-right:4px}.festapp-bottom-nav button small{font-size:9px}}
+
+/* Stock: lightweight product illustrations, real photos take precedence. */
+.festapp-stock-illustration{display:block;width:100%;height:100%;max-height:100%;object-fit:contain}.festapp-card-catalog[data-category="stock"] .festapp-record-image{aspect-ratio:5/4}.festapp-card-catalog[data-category="stock"] .festapp-record-preview small{font-size:14px;font-weight:800}.festapp-stock-detail-art{max-width:240px;margin:0 auto 12px;text-align:center}.festapp-stock-detail-art small{display:block;margin-top:5px;font-size:12px;color:#52667a}
+
+/* Compact stock list: image size is independent of viewport width. */
+.festapp-record-copy{display:flex;flex-direction:column;gap:5px;min-width:0}
+.festapp-card-catalog[data-category="stock"] .festapp-record-grid{grid-template-columns:1fr;gap:8px}
+.festapp-card-catalog[data-category="stock"] .festapp-record-preview{display:grid;grid-template-columns:60px minmax(0,1fr);align-items:center;gap:10px;padding:7px;min-height:74px;border-radius:12px}
+.festapp-card-catalog[data-category="stock"] .festapp-record-tile{border-radius:12px}
+.festapp-card-catalog[data-category="stock"] .festapp-record-image{width:60px;height:60px;aspect-ratio:1;border-radius:9px;box-shadow:none}
+.festapp-card-catalog[data-category="stock"] .festapp-record-image img{object-fit:contain}
+.festapp-card-catalog[data-category="stock"] .festapp-record-preview strong{font-size:14px;line-height:1.25}
+.festapp-card-catalog[data-category="stock"] .festapp-record-preview small{font-size:12px;line-height:1.25}
+@media(min-width:500px){.festapp-card-catalog[data-category="stock"] .festapp-record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1000px){.festapp-card-catalog[data-category="stock"] .festapp-record-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* The full-screen workbench previously covered the fixed bottom navigation. */
+.festapp-workbench[open][data-module="stock"]{bottom:calc(88px + env(safe-area-inset-bottom));height:auto;box-shadow:none;padding-bottom:12px;scroll-padding-top:72px}
+main:has(.festapp-workbench[open][data-module="stock"]) .festapp-bottom-nav{z-index:225}
+main:has(.festapp-workbench[open][data-module="stock"]) .festapp-org-overlay{z-index:224}
+.festapp-workbench[open][data-module="stock"] .festapp-equipment-backdrop{bottom:calc(88px + env(safe-area-inset-bottom))}
+
+/* Shared stock catalog in shopping: compact, touch-friendly and no external images. */
+.festapp-shopping{display:grid;gap:10px}.shopping-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.shopping-grid{display:grid;grid-template-columns:1fr;gap:8px}.shopping-product{display:grid;grid-template-columns:54px minmax(0,1fr);align-items:start;gap:9px;padding:8px;border:1px solid #cbd8e8;border-radius:12px;background:#f5f9ff;color:#263b55}.shopping-product.purchased{border-color:#72b99c;background:#e9f8ef}.shopping-product>.festapp-stock-illustration{width:54px;height:54px}.shopping-product-copy{display:grid;gap:5px;min-width:0}.shopping-product-copy strong{font-size:14px;overflow-wrap:anywhere}.shopping-product-copy>label{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px;color:#334155}.shopping-product-copy>label input{width:82px;min-width:0;padding:6px;min-height:38px;font-size:16px;background:white;color:#263b55}.shopping-row-actions{display:flex;justify-content:space-between;align-items:center;gap:4px}.shopping-row-actions label{display:flex;align-items:center;gap:5px;font-size:13px;color:#263b55}.shopping-row-actions input{width:20px;height:20px}.shopping-row-actions button{min-height:34px;padding:5px 9px}.shopping-transfer-bar{position:sticky;bottom:0;z-index:3;padding:8px;background:#17263f;border-radius:10px}.shopping-transfer-bar button{width:100%}.shopping-review{display:grid;gap:8px;border:1px solid #9cb6d5;border-radius:12px;padding:12px}.shopping-review-row{display:grid;gap:5px;padding:10px;border-bottom:1px solid #9cb6d5}.shopping-review-row input{max-width:180px}.shopping-review-row small{font-size:12px}@media(min-width:500px){.shopping-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(min-width:1000px){.shopping-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.festapp-workbench[open][data-module="shopping"]{bottom:calc(88px + env(safe-area-inset-bottom));height:auto;box-shadow:none;padding-bottom:12px;scroll-padding-top:72px}main:has(.festapp-workbench[open][data-module="shopping"]) .festapp-bottom-nav{z-index:225}main:has(.festapp-workbench[open][data-module="shopping"]) .festapp-org-overlay{z-index:224}
+
+.shopping-supplier-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.shopping-supplier-tools label{flex:1;min-width:170px}.shopping-supplier-tools button{flex:1;min-width:170px}.shopping-product-copy>.shopping-supplier-label{display:grid;gap:3px;justify-content:stretch}.shopping-supplier-label select{width:100%;min-width:0;font-size:13px;padding:5px;min-height:34px;background:#fff;color:#263b55}.shopping-product-copy>input{min-width:0;width:100%;font-size:13px;padding:5px;background:#fff;color:#263b55}.shopping-review textarea{width:100%;min-height:180px;resize:vertical;white-space:pre-wrap}.shopping-review .shopping-toolbar{justify-content:flex-start}
+
+.stock-group-heading{grid-column:1/-1;margin:8px 0 2px;font-size:15px;font-weight:750;line-height:1.3}.stock-keg-creator{margin:6px 0}.stock-keg-creator input,.stock-keg-creator select{min-width:0;width:100%}.stock-keg-creator .shopping-supplier-tools{padding:8px 0}
+
+.meeting-purchase-summary{display:grid;gap:8px;margin:8px 0}.meeting-purchase-table{overflow-x:auto}.meeting-purchase-table table{width:100%;border-collapse:collapse;font-size:13px}.meeting-purchase-table th,.meeting-purchase-table td{padding:7px 6px;text-align:left;border-bottom:1px solid #8797ad66;vertical-align:top}.meeting-purchase-table td small{display:block;font-size:11px}.meeting-purchase-summary h4{margin:0}
+
+.festapp-todo-scope-list{display:grid;gap:8px;padding:8px 0 12px}.festapp-todo-scope-list>p{margin:4px 0 8px}.festapp-todo-scope-list>button{display:flex;align-items:center;justify-content:space-between;text-align:left;gap:12px;padding:12px;border:1px solid #d6dbe4;border-radius:12px;background:transparent;color:inherit;min-height:56px;width:100%}.festapp-todo-scope-list>button span{display:grid;gap:4px}.festapp-todo-scope-list>button small{opacity:.8}.festapp-todo-scope-list>button em{font-style:normal;white-space:nowrap;font-weight:600}.festapp-todo-scope-back{margin:8px 0 12px}
+
+@media(max-width:500px){.festapp-bottom-nav{gap:1px;padding-left:max(3px,env(safe-area-inset-left));padding-right:max(3px,env(safe-area-inset-right))}.festapp-bottom-nav button{padding-inline:0}.festapp-bottom-nav button small{font-size:clamp(8px,2.4vw,10px)}.festapp-bottom-nav .festapp-nav-icon{width:30px;height:30px}}
+
+.festapp-loan-panel{display:grid;gap:14px;margin-top:14px}
+.festapp-loan-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.festapp-loan-summary>div{background:#eef5ff;color:#233b59;border-radius:12px;padding:12px 5px;display:grid;gap:5px;text-align:center}
+.festapp-loan-summary strong{font-size:25px}.festapp-loan-summary small{font-size:11px}
+.festapp-loan-inventory,.festapp-loan-list,.festapp-loan-form{display:grid;gap:10px}
+.festapp-loan-balance,.festapp-loan-record,.festapp-loan-line{background:#f4f7fb;color:#213348;border-radius:12px;padding:12px;display:grid;gap:6px}
+.festapp-loan-balance{grid-template-columns:1fr auto;align-items:center}.festapp-loan-balance small{grid-column:1/-1}
+.festapp-loan-record-heading{display:grid;grid-template-columns:1fr auto;text-align:left;gap:6px;width:100%}.festapp-loan-record-heading small{grid-column:1/-1}
+.festapp-loan-actions{display:flex;flex-wrap:wrap;gap:6px}.festapp-loan-total{background:#dcecff;color:#17385e;padding:12px;border-radius:12px}
+.festapp-directory-actions button[aria-pressed="true"]{outline:2px solid #78baff;outline-offset:2px}
+@media(max-width:400px){.festapp-loan-balance{grid-template-columns:1fr}.festapp-loan-balance small{grid-column:auto}}
 .accounting-controls,.accounting fieldset,.accounting-totals {
  display:flex;flex-wrap:wrap;gap:.8rem;align-items:end
 }

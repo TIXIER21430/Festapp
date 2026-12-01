@@ -1,4 +1,4 @@
-import {createFestappClient,getFestappConnection} from './supabaseClient.js';
+import {getSharedFestappClient,getFestappConnection} from './supabaseClient.js';
 
 export const festappConnection=getFestappConnection();
-export const festappClient=createFestappClient();
+export const festappClient=getSharedFestappClient();
