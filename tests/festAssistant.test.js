@@ -83,3 +83,15 @@ test('public search keeps only original Wikipedia links', async () => {
   assert.equal(results.length, 1);
   assert.equal(results[0].title, 'Liernais');
 });
+
+test('automatic selection may switch providers while preserving zero pricing and privacy policy', async () => {
+  const config = previewConfig({...fixture, FEST_ASSISTANT_MODEL: 'openrouter/free'});
+  assert.ok(config);
+  await openRouter(config, [user('Fictitious')], async (_url, options) => {
+    const {model, provider} = JSON.parse(options.body);
+    assert.equal(model, 'openrouter/free');
+    assert.equal(provider.allow_fallbacks, true);
+    assert.equal(provider.data_collection, 'deny');
+    assert.deepEqual(provider.max_price, {prompt: 0, completion: 0, request: 0});
+  });
+});

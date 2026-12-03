@@ -29,7 +29,7 @@ function download(text) {
 }
 
 export default function FestAssistant({open, onClose, data, onSource, account}) {
-  const key = 'festapp.assistant.history.v1.' + account;
+  const key = 'festapp.assistant.history.v1.' + (account || 'guest');
   const [history, setHistory] = useState(() => loadHistory(key));
   const [thread, setThread] = useState(newThread);
   const [question, setQuestion] = useState('');
@@ -39,7 +39,8 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [cloudAvailable, setCloudAvailable] = useState(false);
-  const [cloud, setCloud] = useState(false);
+  const [cloud, setCloud] = useState(Boolean(festappClient && account));
+  const [loginBusy, setLoginBusy] = useState(false);
   const [web, setWeb] = useState(false);
   const [localAvailability, setLocalAvailability] = useState('');
   const [showHistory, setShowHistory] = useState(false);
@@ -65,6 +66,23 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
   useEffect(() => {
     if (results.current && sending) results.current.scrollTop = results.current.scrollHeight;
   }, [partial, sending]);
+
+  async function signIn(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setError('');
+    setLoginBusy(true);
+    try {
+      const {error: loginError} = await festappClient.auth.signInWithPassword({
+        email: String(form.get('email')).trim(), password: String(form.get('password')),
+      });
+      if (loginError) throw loginError;
+    } catch {
+      setError('Connexion refusée. Vérifie les identifiants de ton compte TEST FEST’APP.');
+    } finally {
+      setLoginBusy(false);
+    }
+  }
 
   function chooseFile(event) {
     const next = event.target.files[0];
@@ -126,11 +144,11 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
     setPartial('');
     const current = {role: 'user', content};
     const messages = historyForModel([...thread.messages, current]);
-    const sources = cloud ? [] : committeeSources(content, data);
+    const sources = useCloud ? [] : committeeSources(content, data);
     try {
-      if (web && !cloud) sources.push(...await publicSources(content, controller.signal));
+      if (web && !useCloud) sources.push(...await publicSources(content, controller.signal));
       let response;
-      if (cloud) {
+      if (useCloud) {
         const {data: session} = await festappClient.auth.getSession();
         if (!session.session?.access_token) throw new Error('Connecte-toi au compte de test FEST’APP avant d’utiliser le moteur hébergé.');
         response = await cloudAnswer(session.session.access_token, messages, controller.signal, setPartial);
@@ -139,7 +157,7 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
       }
       const citations = sources.map(({title, module, label, url}) => ({title, module, label, url}));
       if (file) citations.push({title: file.name, label: 'Fichier ajouté'});
-      save({...thread, cloud, messages: [...thread.messages, current, {role: 'assistant', content: response, citations}].slice(-30)});
+      save({...thread, cloud: useCloud, messages: [...thread.messages, current, {role: 'assistant', content: response, citations}].slice(-30)});
       setQuestion('');
       setFile(null);
       setWeb(false);
@@ -167,7 +185,7 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
 
   function switchThread(next) {
     setThread(next);
-    setCloud(Boolean(next.cloud && cloudAvailable));
+    setCloud(Boolean(hosted && account && (next.cloud ?? true)));
     setWeb(false);
     setQuestion('');
     setFile(null);
@@ -176,10 +194,12 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
     setStatus('');
   }
 
+  const hosted = cloudAvailable && festappClient;
+  const useCloud = Boolean(hosted && account && cloud);
   const unavailable = !model || localAvailability === 'unavailable';
   return <dialog ref={dialog} className="fest-assistant" onCancel={event => {event.preventDefault(); onClose();}} aria-labelledby="fest-assistant-title">
     <header>
-      <div><h2 id="fest-assistant-title">FEST’ASSISTANT</h2><small>{cloud ? 'Moteur hébergé · essai gratuit' : 'IA sur cet appareil · 0 €'}</small></div>
+      <div><h2 id="fest-assistant-title">FEST’ASSISTANT</h2><small>{useCloud ? 'Moteur hébergé · essai gratuit' : 'IA sur cet appareil · 0 €'}</small></div>
       <button type="button" className="secondary" onClick={onClose} aria-label="Fermer l’assistant">✕</button>
     </header>
     <div className="fest-assistant-toolbar">
@@ -207,25 +227,32 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
       </article>)}
       {sending && <article data-role="assistant"><strong>Assistant</strong><p>{partial || 'Préparation de la réponse… Le premier démarrage peut télécharger le modèle local.'}</p></article>}
     </div>
-    <form className="fest-assistant-form" onSubmit={send}>
-      {cloudAvailable && festappClient && <label className="fest-assistant-toggle"><input type="checkbox" checked={cloud} disabled={sending || thread.messages.length > 0 || Boolean(file)} onChange={event => setCloud(event.target.checked)}/> Moteur hébergé, questions fictives uniquement</label>}
-      {!cloud && !unavailable && <label className="fest-assistant-toggle"><input type="checkbox" checked={web} disabled={sending} onChange={event => setWeb(event.target.checked)}/> Consulter Wikipédia avec cette question</label>}
-      {web && !cloud && <p className="fest-assistant-note">La question est envoyée à Wikipédia. Utilise uniquement des termes publics.</p>}
-      {!cloud && unavailable && <p className="fest-assistant-note">L’IA intégrée de Chrome est indisponible sur cet appareil.</p>}
-      {cloud && <p className="fest-assistant-note">Les messages de cette discussion sont transmis à OpenRouter. Utilise des données fictives.</p>}
+    {hosted && !account && <form className="fest-assistant-form" onSubmit={signIn}>
+      <strong>Connexion à l’assistant de test</strong>
+      <label>Adresse e-mail TEST<input name="email" type="email" autoComplete="username" required/></label>
+      <label>Mot de passe TEST<input name="password" type="password" autoComplete="current-password" required/></label>
+      <button type="submit" disabled={loginBusy}>{loginBusy ? 'Connexion…' : 'Me connecter'}</button>
+      {error && <p role="alert">{error}</p>}
+    </form>}
+    {(!hosted || account || !unavailable) && <form className="fest-assistant-form" onSubmit={send}>
+      {hosted && account && <label className="fest-assistant-toggle"><input type="checkbox" checked={cloud} disabled={sending || thread.messages.length > 0 || Boolean(file)} onChange={event => setCloud(event.target.checked)}/> Moteur hébergé, questions fictives uniquement</label>}
+      {!useCloud && !unavailable && <label className="fest-assistant-toggle"><input type="checkbox" checked={web} disabled={sending} onChange={event => setWeb(event.target.checked)}/> Consulter Wikipédia avec cette question</label>}
+      {web && !useCloud && <p className="fest-assistant-note">La question est envoyée à Wikipédia. Utilise uniquement des termes publics.</p>}
+      {!useCloud && unavailable && <p className="fest-assistant-note">L’IA intégrée de Chrome est indisponible sur cet appareil.</p>}
+      {useCloud && <p className="fest-assistant-note">Les messages de cette discussion sont transmis à OpenRouter. Utilise des données fictives.</p>}
       {error && <p role="alert">{error}</p>}
       {status && <p role="status">{status}</p>}
       {file && <div className="fest-assistant-toolbar"><span>{file.name}</span><button type="button" className="secondary" disabled={sending} onClick={() => setFile(null)}>Retirer</button></div>}
       <textarea aria-label="Ta question" placeholder="Pose une question…" rows={2} maxLength={4000} value={question} onChange={event => setQuestion(event.target.value)} disabled={sending}/>
       <div className="fest-assistant-toolbar">
-        {!cloud && !sending && <>
+        {!useCloud && !sending && <>
           <label className="fest-assistant-attachment">Photo<input type="file" accept="image/*" capture="environment" onChange={chooseFile}/></label>
           <label className="fest-assistant-attachment">Galerie<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile}/></label>
           <label className="fest-assistant-attachment">PDF<input type="file" accept="application/pdf" onChange={chooseFile}/></label>
           {recognition && <button type="button" className="secondary" onClick={dictate}>Dicter</button>}
         </>}
-        {sending ? <button type="button" onClick={() => request.current?.abort()}>Arrêter</button> : <button type="submit" disabled={!question.trim() || (!cloud && unavailable)}>Envoyer</button>}
+        {sending ? <button type="button" onClick={() => request.current?.abort()}>Arrêter</button> : <button type="submit" disabled={!question.trim() || (!useCloud && unavailable)}>Envoyer</button>}
       </div>
-    </form>
+    </form>}
   </dialog>;
 }

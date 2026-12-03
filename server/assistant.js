@@ -17,7 +17,7 @@ export function previewConfig(env) {
   if (env.VERCEL_ENV !== 'preview' || env.VERCEL_GIT_COMMIT_REF !== 'feat/fest-assistant-37' ||
       env.FEST_ASSISTANT_OPENROUTER_FREE !== 'true' || !env.FEST_ASSISTANT_OPENROUTER_KEY ||
       !env.VITE_FESTAPP_TEST_PUBLISHABLE_KEY?.startsWith('sb_publishable_') ||
-      !/^[a-z0-9._-]+\/[a-z0-9._-]+:free$/.test(env.FEST_ASSISTANT_MODEL || '')) return null;
+      (env.FEST_ASSISTANT_MODEL !== 'openrouter/free' && !/^[a-z0-9._-]+\/[a-z0-9._-]+:free$/.test(env.FEST_ASSISTANT_MODEL || ''))) return null;
   return {
     apiKey: env.FEST_ASSISTANT_OPENROUTER_KEY,
     model: env.FEST_ASSISTANT_MODEL,
@@ -45,7 +45,7 @@ export async function openRouter(config, messages, request = fetch) {
     body: JSON.stringify({
       model: config.model, messages: [{role: 'system', content: SYSTEM}, ...messages],
       stream: true, max_tokens: 1200,
-      provider: {allow_fallbacks: false, data_collection: 'deny', max_price: {prompt: 0, completion: 0, request: 0}},
+      provider: {allow_fallbacks: config.model === 'openrouter/free', data_collection: 'deny', max_price: {prompt: 0, completion: 0, request: 0}},
     }),
   });
 }
