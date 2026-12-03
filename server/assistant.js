@@ -61,14 +61,16 @@ export async function committeeMember(config, authorization, request = fetch) {
 }
 
 export async function openRouter(config, messages, request = fetch, retry = false) {
+  const image = Array.isArray(messages.at(-1)?.content);
+  const model = image ? (retry ? 'google/gemma-4-31b-it:free' : 'google/gemma-4-26b-a4b-it:free') : config.model;
   return request('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {authorization: 'Bearer ' + config.apiKey, 'content-type': 'application/json'},
     signal: AbortSignal.timeout(24000),
     body: JSON.stringify({
-      model: config.model, messages: [{role: 'system', content: SYSTEM + ' Pour une demande courante, réponds directement et brièvement.'}, ...messages],
+      model, messages: [{role: 'system', content: SYSTEM + ' Pour une demande courante, réponds directement et brièvement.'}, ...messages],
       stream: true, max_tokens: retry ? 4096 : 3000,
-      provider: {allow_fallbacks: config.model === 'openrouter/free', data_collection: 'deny', max_price: {prompt: 0, completion: 0, request: 0}},
+      provider: {allow_fallbacks: model === 'openrouter/free', data_collection: 'deny', max_price: {prompt: 0, completion: 0, request: 0}},
     }),
   });
 }

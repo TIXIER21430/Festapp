@@ -31,6 +31,12 @@ try {
   await sendCompletion(sink, async attempt => {
     const result = await openRouter(settings, messages, fetch, attempt > 0);
     console.log('FEST’ASSISTANT smoke: statut fournisseur ' + result.status);
+    if (!result.ok) {
+      const payload = await result.clone().json().catch(() => ({}));
+      const message = String(payload.error?.message || '');
+      console.log('FEST’ASSISTANT smoke: ' + (/upstream|provider returned|provider is currently/i.test(message)
+        ? 'fournisseur saturé' : /quota|free-models-per-|daily/i.test(message) ? 'quota du compte' : 'refus du routeur'));
+    }
     return result;
   });
   const reply = output.split('\n').filter(line => line.startsWith('data: {'))
