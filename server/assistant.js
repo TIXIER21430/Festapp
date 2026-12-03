@@ -62,7 +62,7 @@ export async function committeeMember(config, authorization, request = fetch) {
 
 export async function openRouter(config, messages, request = fetch, retry = false) {
   const image = Array.isArray(messages.at(-1)?.content);
-  const model = image ? (retry ? 'google/gemma-4-31b-it:free' : 'google/gemma-4-26b-a4b-it:free') : config.model;
+  const model = image ? (retry ? 'google/gemma-4-31b-it:free' : 'nvidia/nemotron-3.5-super-vl:free') : config.model;
   return request('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {authorization: 'Bearer ' + config.apiKey, 'content-type': 'application/json'},

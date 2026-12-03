@@ -31,7 +31,7 @@ export async function sendCompletion(res, complete) {
       throw error;
     }
     if (!response.ok) {
-      if (attempt === 0 && [429, 502, 503].includes(response.status)) continue;
+      if (attempt === 0 && [404, 429, 502, 503].includes(response.status)) continue;
       const limited = [402, 429].includes(response.status);
       return res.status(limited ? 429 : 503).json({
         error: limited ? 'Moteur gratuit momentanément saturé. Réessaie dans un instant.' : 'Moteur gratuit indisponible.',
