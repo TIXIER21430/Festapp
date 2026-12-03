@@ -43,3 +43,11 @@
   .festapp-bottom-nav-assistant button small {font-size: 8px;}
   .festapp-bottom-nav-assistant .festapp-nav-icon {width: 27px; height: 27px;}
 }
+
+.fest-assistant-scan {padding: 16px; overflow: auto; display: grid; gap: 12px;}
+.fest-assistant-scan-form {display: grid; gap: 10px;}
+.fest-assistant-scan-form label {display: grid; gap: 3px; color: #172941;}
+.fest-assistant-scan-form input, .fest-assistant-scan-form select {font-size: 16px; width: 100%;}
+.fest-assistant-scan pre {white-space: pre-wrap; overflow-wrap: anywhere; max-height: 18vh; overflow: auto;}
+.fest-assistant .fest-assistant-toggle {color: #273f61;}
+.fest-assistant-form textarea {font: inherit;}

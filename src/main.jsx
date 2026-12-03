@@ -247,6 +247,16 @@ function App(){
   window.addEventListener('beforeunload',warn);
   return ()=>window.removeEventListener('beforeunload',warn);
  },[draftIsDirty]);
+ async function archiveAssistantScan({file,title,kind,eventId}){
+  if(demoReadOnly)throw new Error("Les archives sont en lecture seule.");
+  const event=eventId?eventOptions.find(item=>item.id===eventId):null;
+  if(eventId&&!event)throw new Error("Manifestation introuvable.");
+  const id=crypto.randomUUID();
+  if(file.type.startsWith("image/"))await savePhotoOriginal(file,"archives",id);
+  const row=withRecordEventId({id,values:[title,event?.values[0]||"",kind+(file.type==="application/pdf"?" · PDF : "+file.name:"")]},eventId);
+  setData(current=>({...current,archives:[...(current.archives||[]),row]}));
+  if(file.type.startsWith("image/"))setPhotoRefreshRevision(value=>value+1);
+ }
  async function add(e){
   e.preventDefault();
   if(demoReadOnly){setFormError("Mode lecture seule : les données locales existantes sont protégées.");return;}
@@ -783,7 +793,7 @@ function App(){
  </section>
  </details>
  <section className="print-sheet" aria-label="Planning imprimable des bénévoles"><h1>FEST’APP — Planning bénévoles</h1><h2>{printEvent?.values[0]||"Manifestation non sélectionnée"}</h2><p>{printEvent?.values[1]?"Date : "+printEvent.values[1]:"Date non renseignée"} · {printEvent?.values[2]||"Lieu non renseigné"}</p><table><thead><tr><th>Horaires</th><th>Bénévole</th><th>Poste</th></tr></thead><tbody>{(printSchedule?.scheduled||[]).map(r=><tr key={r.id}><td>{r.time}</td><td>{r.name}</td><td>{r.post||"À préciser"}</td></tr>)}</tbody></table>{printSchedule?.unscheduled.length>0&&<><h3>Horaires à préciser</h3><table><thead><tr><th>Bénévole</th><th>Poste</th><th>Créneau saisi</th></tr></thead><tbody>{printSchedule.unscheduled.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.post||"À préciser"}</td><td>{r.time||"Non renseigné"}</td></tr>)}</tbody></table></>}<p className="print-footer">Document issu de la démonstration locale FEST’APP — vérifier les affectations avant affichage.</p></section>
- {assistantEnabled&&<FestAssistant key={assistantAccount||"guest"} open={assistantOpen} onClose={()=>setAssistantOpen(false)} data={data} account={assistantAccount} onSource={module=>{setAssistantOpen(false);openModule(module);}}/>}
+ {assistantEnabled&&<FestAssistant key={assistantAccount||"guest"} events={eventOptions} onArchive={demoReadOnly?undefined:archiveAssistantScan} open={assistantOpen} onClose={()=>setAssistantOpen(false)} data={data} account={assistantAccount} onSource={module=>{setAssistantOpen(false);openModule(module);}}/>}
  <BottomNavigation onAssistant={assistantEnabled?()=>setAssistantOpen(true):undefined} onMeetings={openMeetings} meetingsOpen={meetingsOpen} onHome={goToHome} onOpenModule={openModule} onSettings={()=>settingsOpen?setSettingsOpen(false):openSettings()} settingsOpen={settingsOpen} orgTodosOpen={orgTodosOpen} onToggleOrgTodos={()=>setOrgTodosOpen(open=>!open)} tasks={data.tasks||[]} events={eventOptions} onAddTodo={addQuickTodo} onToggleTodo={toggleTaskDone} readOnly={demoReadOnly}/>
  </main>
 }

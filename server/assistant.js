@@ -40,14 +40,14 @@ export async function committeeMember(config, authorization, request = fetch) {
   return members.ok && (await members.json()).length === 1;
 }
 
-export async function openRouter(config, messages, request = fetch) {
+export async function openRouter(config, messages, request = fetch, retry = false) {
   return request('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {authorization: 'Bearer ' + config.apiKey, 'content-type': 'application/json'},
-    signal: AbortSignal.timeout(40000),
+    signal: AbortSignal.timeout(20000),
     body: JSON.stringify({
       model: config.model, messages: [{role: 'system', content: SYSTEM}, ...messages],
-      stream: true, max_tokens: 1200,
+      stream: true, max_tokens: retry ? 3200 : 2400, reasoning: {exclude: true},
       provider: {allow_fallbacks: config.model === 'openrouter/free', data_collection: 'deny', max_price: {prompt: 0, completion: 0, request: 0}},
     }),
   });

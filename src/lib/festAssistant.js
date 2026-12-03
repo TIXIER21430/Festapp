@@ -26,7 +26,7 @@ export function committeeSources(question, data) {
     .filter(source => source.score > 0).sort((a, b) => b.score - a.score).slice(0, 5);
 }
 
-export async function pdfText(file) {
+export async function pdfText(file, recognize) {
   const [{getDocument, GlobalWorkerOptions}, worker] = await Promise.all([
     import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
   ]);
@@ -39,7 +39,17 @@ export async function pdfText(file) {
     for (let number = 1; number <= pdf.numPages; number++) {
       const page = await pdf.getPage(number);
       const {items} = await page.getTextContent();
-      const pageText = items.map(item => item.str || '').join(' ').trim();
+      let pageText = items.map(item => item.str || '').join(' ').trim();
+      if (!pageText && recognize) {
+        if (pdf.numPages > 3) throw new Error('Les PDF scannés sont limités à 3 pages. Découpe le PDF ou photographie les pages à classer.');
+        const viewport = page.getViewport({scale: 1.8});
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        if (canvas.width * canvas.height > 10000000) throw new Error('Page trop grande pour être lue sur cet appareil.');
+        await page.render({canvas, viewport}).promise;
+        pageText = await recognize(canvas);
+      }
       if (!pageText) throw new Error(`La page ${number} ne contient pas de texte lisible. Ajoute une photo de cette page pour l’analyser.`);
       pages.push(`Page ${number} : ${pageText}`);
     }

@@ -101,3 +101,30 @@ test('official deployment verifies the existing committee session', () => {
   assert.equal(assistantConfig(production)?.supabaseKey, 'sb_publishable_official');
   assert.equal(assistantConfig({...production, VITE_FEST_ASSISTANT_ENABLED: 'false'}), null);
 });
+
+test('empty or reasoning-only free streams are retried before sending text', async () => {
+  const {sendCompletion} = await import('../server/assistant-response.js');
+  const chunks = [];
+  const res = {
+    setHeader() {},
+    write(value) {chunks.push(value);},
+    end(value) {chunks.push(value);},
+  };
+  const prompts = [];
+  await sendCompletion(res, attempt => {
+    prompts.push(attempt);
+    const delta = attempt === 0 ? {reasoning: 'texte interne'} : {content: 'Liste de courses'};
+    return new Response('data: ' + JSON.stringify({choices: [{delta}]}) + '\n\ndata: [DONE]\n\n');
+  });
+  assert.deepEqual(prompts, [0, 1]);
+  assert.match(chunks.join(''), /Liste de courses/);
+  assert.doesNotMatch(chunks.join(''), /texte interne/);
+});
+
+test('a scan proposes only an unambiguous manifestation and identifiable document type', async () => {
+  const {classifyDocument} = await import('../src/lib/documentScan.js');
+  const events = [{id: 'belote-2026', values: ['Concours de belote']}, {id: 'noel-2026', values: ['Marché de Noël']}];
+  assert.deepEqual(classifyDocument('FACTURE\nMarché de Noël\nTotal TTC 120 EUR', events), {kind: 'Facture', eventId: 'noel-2026'});
+  assert.deepEqual(classifyDocument('DEVIS\nMarché de Noël et Concours de belote', events), {kind: 'Devis', eventId: ''});
+  assert.equal(classifyDocument('Marché de Noël', [...events, {id: 'noel-2027', values: ['Marché de Noël']}]).eventId, '');
+});

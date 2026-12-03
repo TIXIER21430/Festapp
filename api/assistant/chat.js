@@ -1,7 +1,7 @@
-import {once} from 'node:events';
+import {sendCompletion} from '../../server/assistant-response.js';
 import {openRouter, assistantConfig, committeeMember, validatedMessages} from '../../server/assistant.js';
 
-export const config = {maxDuration: 45};
+export const config = {maxDuration: 60};
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -18,15 +18,7 @@ export default async function handler(req, res) {
   if (!messages) return fail(400, 'Question ou historique trop long.');
   try {
     if (!await committeeMember(settings, req.headers.authorization)) return fail(403, 'Connecte-toi avec un compte du comité autorisé.');
-    const answer = await openRouter(settings, messages);
-    if ([402, 429].includes(answer.status)) return fail(429, 'Quota gratuit épuisé. Réessaie plus tard.');
-    if (!answer.ok || !answer.body) return fail(503, 'Modèle gratuit indisponible avec les conditions de confidentialité configurées.');
-    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
-    for await (const chunk of answer.body) {
-      if (res.destroyed) break;
-      if (!res.write(chunk)) await once(res, 'drain', {signal: AbortSignal.timeout(5000)});
-    }
-    res.end();
+    return await sendCompletion(res, attempt => openRouter(settings, messages, fetch, attempt > 0));
   } catch {
     if (!res.headersSent) return fail(503, 'Le moteur hébergé est temporairement indisponible.');
     res.end();

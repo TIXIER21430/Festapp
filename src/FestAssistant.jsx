@@ -1,6 +1,7 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {assistantClient} from './lib/assistantSession.js';
 import {cloudAnswer, committeeSources, historyForModel, localAnswer, publicSources, MAX_FILE_BYTES, supportedFiles} from './lib/festAssistant.js';
+import AssistantScan from './AssistantScan.jsx';
 import './festAssistant.css';
 
 const suggestions = [
@@ -28,7 +29,7 @@ function download(text) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function FestAssistant({open, onClose, data, onSource, account}) {
+export default function FestAssistant({open, onClose, data, onSource, onArchive, events, account}) {
   const key = 'festapp.assistant.history.v1.' + (account || 'guest');
   const [history, setHistory] = useState(() => loadHistory(key));
   const [thread, setThread] = useState(newThread);
@@ -44,6 +45,7 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
   const [web, setWeb] = useState(false);
   const [localAvailability, setLocalAvailability] = useState('');
   const [showHistory, setShowHistory] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const dialog = useRef(null);
   const results = useRef(null);
   const request = useRef(null);
@@ -202,7 +204,9 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
       <div><h2 id="fest-assistant-title">FEST’ASSISTANT</h2><small>{useCloud ? 'Moteur hébergé · essai gratuit' : 'IA sur cet appareil · 0 €'}</small></div>
       <button type="button" className="secondary" onClick={onClose} aria-label="Fermer l’assistant">✕</button>
     </header>
+    {scanOpen ? <AssistantScan events={events} onArchive={onArchive} onBack={() => setScanOpen(false)}/> : <>
     <div className="fest-assistant-toolbar">
+      <button type="button" disabled={sending} onClick={() => setScanOpen(true)}>📷 Scanner un document</button>
       <button type="button" className="secondary" disabled={sending} onClick={() => switchThread(newThread())}>Nouvelle discussion</button>
       <button type="button" className="secondary" disabled={sending} aria-expanded={showHistory} onClick={() => setShowHistory(value => !value)}>Historique</button>
     </div>
@@ -254,5 +258,6 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
         {sending ? <button type="button" onClick={() => request.current?.abort()}>Arrêter</button> : <button type="submit" disabled={!question.trim() || (!useCloud && unavailable)}>Envoyer</button>}
       </div>
     </form>}
+    </>}
   </dialog>;
 }
