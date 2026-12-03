@@ -1,0 +1,31 @@
+import {openRouter, previewConfig} from './assistant.js';
+
+if (process.env.FEST_ASSISTANT_SMOKE !== 'true') process.exit(0);
+
+const settings = previewConfig(process.env);
+if (!settings) {
+  console.error('FEST’ASSISTANT smoke: configuration Preview indisponible.');
+  process.exit(1);
+}
+
+try {
+  const response = await openRouter(settings, [{
+    role: 'user',
+    content: 'Test fictif. Réponds exactement FESTAPP_OK et rien d’autre.',
+  }]);
+  if (!response.ok) {
+    console.error('FEST’ASSISTANT smoke: OpenRouter HTTP ' + response.status);
+    process.exitCode = 1;
+  } else {
+    const body = await response.text();
+    const events = body.split('\n').filter(line => line.startsWith('data: ') && line !== 'data: [DONE]')
+      .map(line => JSON.parse(line.slice(6)));
+    const answer = events.map(event => event.choices?.[0]?.delta?.content || '').join('');
+    const completed = body.includes('data: [DONE]') && !events.some(event => event.error);
+    if (!completed || !answer.includes('FESTAPP_OK')) throw new Error('incomplete');
+    console.log('FEST’ASSISTANT smoke: vraie réponse OpenRouter vérifiée.');
+  }
+} catch {
+  console.error('FEST’ASSISTANT smoke: réponse OpenRouter incomplète ou indisponible.');
+  process.exitCode = 1;
+}
