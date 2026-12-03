@@ -14,7 +14,14 @@ try {
     content: 'Test fictif. Réponds exactement FESTAPP_OK et rien d’autre.',
   }]);
   if (!response.ok) {
-    console.error('FEST’ASSISTANT smoke: OpenRouter HTTP ' + response.status);
+    const {error} = await response.json().catch(() => ({}));
+    const message = String(error?.message || '');
+    const reason = /key.{0,30}limit|credit|budget/i.test(message) ? 'limite de crédit'
+      : /free-models-per-|daily|per.day/i.test(message) ? 'quota du compte'
+      : /upstream|provider returned|provider is currently/i.test(message) ? 'fournisseur saturé'
+      : /no endpoints/i.test(message) ? 'aucun fournisseur compatible'
+      : 'motif non classé';
+    console.error('FEST’ASSISTANT smoke: OpenRouter HTTP ' + response.status + ' — ' + reason);
     process.exitCode = 1;
   } else {
     const body = await response.text();
