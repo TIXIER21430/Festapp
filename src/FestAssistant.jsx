@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {festappClient} from './lib/festappSession.js';
+import {assistantClient} from './lib/assistantSession.js';
 import {cloudAnswer, committeeSources, historyForModel, localAnswer, publicSources, MAX_FILE_BYTES, supportedFiles} from './lib/festAssistant.js';
 import './festAssistant.css';
 
@@ -39,7 +39,7 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
   const [cloudAvailable, setCloudAvailable] = useState(false);
-  const [cloud, setCloud] = useState(Boolean(festappClient && account));
+  const [cloud, setCloud] = useState(Boolean(assistantClient && account));
   const [loginBusy, setLoginBusy] = useState(false);
   const [web, setWeb] = useState(false);
   const [localAvailability, setLocalAvailability] = useState('');
@@ -73,12 +73,12 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
     setError('');
     setLoginBusy(true);
     try {
-      const {error: loginError} = await festappClient.auth.signInWithPassword({
+      const {error: loginError} = await assistantClient.auth.signInWithPassword({
         email: String(form.get('email')).trim(), password: String(form.get('password')),
       });
       if (loginError) throw loginError;
     } catch {
-      setError('Connexion refusée. Vérifie les identifiants de ton compte TEST FEST’APP.');
+      setError('Connexion refusée. Vérifie les identifiants de ton compte FEST’APP habituel.');
     } finally {
       setLoginBusy(false);
     }
@@ -149,7 +149,7 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
       if (web && !useCloud) sources.push(...await publicSources(content, controller.signal));
       let response;
       if (useCloud) {
-        const {data: session} = await festappClient.auth.getSession();
+        const {data: session} = await assistantClient.auth.getSession();
         if (!session.session?.access_token) throw new Error('Connecte-toi au compte de test FEST’APP avant d’utiliser le moteur hébergé.');
         response = await cloudAnswer(session.session.access_token, messages, controller.signal, setPartial);
       } else {
@@ -194,7 +194,7 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
     setStatus('');
   }
 
-  const hosted = cloudAvailable && festappClient;
+  const hosted = cloudAvailable && assistantClient;
   const useCloud = Boolean(hosted && account && cloud);
   const unavailable = !model || localAvailability === 'unavailable';
   return <dialog ref={dialog} className="fest-assistant" onCancel={event => {event.preventDefault(); onClose();}} aria-labelledby="fest-assistant-title">
@@ -228,9 +228,9 @@ export default function FestAssistant({open, onClose, data, onSource, account}) 
       {sending && <article data-role="assistant"><strong>Assistant</strong><p>{partial || 'Préparation de la réponse… Le premier démarrage peut télécharger le modèle local.'}</p></article>}
     </div>
     {hosted && !account && <form className="fest-assistant-form" onSubmit={signIn}>
-      <strong>Connexion à l’assistant de test</strong>
-      <label>Adresse e-mail TEST<input name="email" type="email" autoComplete="username" required/></label>
-      <label>Mot de passe TEST<input name="password" type="password" autoComplete="current-password" required/></label>
+      <strong>Connecte-toi avec ton compte FEST’APP</strong>
+      <label>Adresse e-mail FEST’APP<input name="email" type="email" autoComplete="username" required/></label>
+      <label>Mot de passe FEST’APP<input name="password" type="password" autoComplete="current-password" required/></label>
       <button type="submit" disabled={loginBusy}>{loginBusy ? 'Connexion…' : 'Me connecter'}</button>
       {error && <p role="alert">{error}</p>}
     </form>}

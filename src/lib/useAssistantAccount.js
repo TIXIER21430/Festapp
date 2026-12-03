@@ -1,11 +1,11 @@
 import {useEffect, useState} from 'react';
-import {festappClient} from './festappSession.js';
+import {assistantClient} from './assistantSession.js';
 
 export function useAssistantAccount(enabled) {
-  const [account, setAccount] = useState(festappClient ? null : 'local');
+  const [account, setAccount] = useState(assistantClient ? null : 'local');
   useEffect(() => {
-    if (!enabled || !festappClient) return;
-    const {data: subscription} = festappClient.auth.onAuthStateChange((_event, session) => {
+    if (!enabled || !assistantClient) return;
+    const {data: subscription} = assistantClient.auth.onAuthStateChange((_event, session) => {
       setAccount(session?.user?.id ?? null);
     });
     return () => subscription.subscription.unsubscribe();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {openRouter, previewConfig, testMember, validatedMessages} from '../server/assistant.js';
+import {openRouter, previewConfig, committeeMember, validatedMessages} from '../server/assistant.js';
 import {committeeSources, historyForModel, localAnswer, publicSources} from '../src/lib/festAssistant.js';
 
 const user = content => ({role: 'user', content});
@@ -8,7 +8,7 @@ const reply = content => ({role: 'assistant', content});
 const fixture = {
   VERCEL_ENV: 'preview', VERCEL_GIT_COMMIT_REF: 'feat/fest-assistant-37',
   FEST_ASSISTANT_OPENROUTER_FREE: 'true', FEST_ASSISTANT_OPENROUTER_KEY: 'test',
-  FEST_ASSISTANT_MODEL: 'test/model:free', VITE_FESTAPP_TEST_PUBLISHABLE_KEY: 'sb_publishable_test',
+  FEST_ASSISTANT_MODEL: 'test/model:free', VITE_FEST_ASSISTANT_AUTH_KEY: 'sb_publishable_test',
 };
 
 test('cloud is restricted to the dedicated preview and a fixed free model', () => {
@@ -32,9 +32,9 @@ test('anonymous users and nonmembers cannot start hosted completion', async () =
   const token = 'Bearer ' + 'x'.repeat(60);
   const config = previewConfig(fixture);
   const userResponse = () => Response.json({id: '403b677c-0335-498a-b629-18aa4425ff43'});
-  assert.equal(await testMember(config, '', () => assert.fail('Unexpected auth request')), false);
-  assert.equal(await testMember(config, token, async url => url.endsWith('/user') ? userResponse() : Response.json([])), false);
-  assert.equal(await testMember(config, token, async url => url.endsWith('/user') ? userResponse() : Response.json([{}])), true);
+  assert.equal(await committeeMember(config, '', () => assert.fail('Unexpected auth request')), false);
+  assert.equal(await committeeMember(config, token, async url => url.endsWith('/user') ? userResponse() : Response.json([])), false);
+  assert.equal(await committeeMember(config, token, async url => url.endsWith('/user') ? userResponse() : Response.json([{}])), true);
 });
 
 test('rejects role spoofing and bounds history while retaining the latest question', () => {

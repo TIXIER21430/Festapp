@@ -1,5 +1,5 @@
 import {once} from 'node:events';
-import {openRouter, previewConfig, testMember, validatedMessages} from '../../server/assistant.js';
+import {openRouter, previewConfig, committeeMember, validatedMessages} from '../../server/assistant.js';
 
 export const config = {maxDuration: 45};
 
@@ -16,7 +16,7 @@ export default async function handler(req, res) {
   const messages = validatedMessages(req.body);
   if (!messages) return fail(400, 'Question ou historique trop long.');
   try {
-    if (!await testMember(settings, req.headers.authorization)) return fail(403, 'Connecte-toi avec un compte du comité autorisé dans la Preview.');
+    if (!await committeeMember(settings, req.headers.authorization)) return fail(403, 'Connecte-toi avec un compte du comité autorisé dans la Preview.');
     const answer = await openRouter(settings, messages);
     if ([402, 429].includes(answer.status)) return fail(429, 'Quota gratuit épuisé. Réessaie plus tard.');
     if (!answer.ok || !answer.body) return fail(503, 'Modèle gratuit indisponible avec les conditions de confidentialité configurées.');

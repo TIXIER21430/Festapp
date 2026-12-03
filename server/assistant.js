@@ -16,24 +16,24 @@ export function validatedMessages(body) {
 export function previewConfig(env) {
   if (env.VERCEL_ENV !== 'preview' || env.VERCEL_GIT_COMMIT_REF !== 'feat/fest-assistant-37' ||
       env.FEST_ASSISTANT_OPENROUTER_FREE !== 'true' || !env.FEST_ASSISTANT_OPENROUTER_KEY ||
-      !env.VITE_FESTAPP_TEST_PUBLISHABLE_KEY?.startsWith('sb_publishable_') ||
+      !env.VITE_FEST_ASSISTANT_AUTH_KEY?.startsWith('sb_publishable_') ||
       (env.FEST_ASSISTANT_MODEL !== 'openrouter/free' && !/^[a-z0-9._-]+\/[a-z0-9._-]+:free$/.test(env.FEST_ASSISTANT_MODEL || ''))) return null;
   return {
     apiKey: env.FEST_ASSISTANT_OPENROUTER_KEY,
     model: env.FEST_ASSISTANT_MODEL,
-    supabaseKey: env.VITE_FESTAPP_TEST_PUBLISHABLE_KEY,
+    supabaseKey: env.VITE_FEST_ASSISTANT_AUTH_KEY,
   };
 }
 
-export async function testMember(config, authorization, request = fetch) {
+export async function committeeMember(config, authorization, request = fetch) {
   if (!/^Bearer [\w.-]{40,4096}$/.test(authorization || '')) return false;
-  const base = 'https://ddpaxzdwxqwypcumjvvn.supabase.co';
+  const base = 'https://pomssbugayytzmmgvflg.supabase.co';
   const options = {headers: {apikey: config.supabaseKey, authorization}, signal: AbortSignal.timeout(6000)};
   const user = await request(base + '/auth/v1/user', options);
   if (!user.ok) return false;
   const {id} = await user.json();
   if (!/^[\da-f-]{36}$/i.test(id || '')) return false;
-  const members = await request(base + '/rest/v1/festapp_members?select=space_id&space_id=eq.d4dbe793-56bb-4dad-a76c-5ac322b1e5b1&user_id=eq.' + id, options);
+  const members = await request(base + '/rest/v1/festapp_members?select=space_id&space_id=eq.83d56d91-ecee-4d07-8d1f-ca8fd686f0eb&user_id=eq.' + id, options);
   return members.ok && (await members.json()).length === 1;
 }
 
