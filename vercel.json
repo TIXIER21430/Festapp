@@ -1,11 +1,11 @@
 {
   "version": 2,
   "framework": "vite",
-  "buildCommand": "npm test && npm run build",
+  "buildCommand": "npm test && node server/assistant-preview-smoke.js && npm run build",
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ],
