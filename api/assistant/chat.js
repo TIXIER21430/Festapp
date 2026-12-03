@@ -1,5 +1,5 @@
 import {sendCompletion} from '../../server/assistant-response.js';
-import {openRouter, assistantConfig, committeeMember, validatedMessages} from '../../server/assistant.js';
+import {openRouter, assistantConfig, committeeMember, validatedMessages, withDocumentContext} from '../../server/assistant.js';
 
 export const config = {maxDuration: 60};
 
@@ -16,9 +16,11 @@ export default async function handler(req, res) {
   if (!req.headers['content-type']?.startsWith('application/json')) return fail(415, 'Format non pris en charge.');
   const messages = validatedMessages(req.body);
   if (!messages) return fail(400, 'Question ou historique trop long.');
+  const contextualMessages = withDocumentContext(messages, req.body.attachment);
+  if (!contextualMessages) return fail(400, 'Document incomplet ou trop long.');
   try {
     if (!await committeeMember(settings, req.headers.authorization)) return fail(403, 'Connecte-toi avec un compte du comité autorisé.');
-    return await sendCompletion(res, attempt => openRouter(settings, messages, fetch, attempt > 0));
+    return await sendCompletion(res, attempt => openRouter(settings, contextualMessages, fetch, attempt > 0));
   } catch {
     if (!res.headersSent) return fail(503, 'Le moteur hébergé est temporairement indisponible.');
     res.end();

@@ -89,11 +89,11 @@ export async function localAnswer(model, messages, {file, sources, signal, onPro
   }
 }
 
-export async function cloudAnswer(token, messages, signal, onProgress) {
+export async function cloudAnswer(token, messages, signal, onProgress, attachment) {
   const response = await fetch('/api/assistant/chat', {
     method: 'POST', signal,
     headers: {'Content-Type': 'application/json', Authorization: 'Bearer ' + token},
-    body: JSON.stringify({messages}),
+    body: JSON.stringify({messages, attachment}),
   });
   if (!response.ok) {
     const {error} = await response.json().catch(() => ({}));

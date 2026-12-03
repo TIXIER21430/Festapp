@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {assistantClient} from './lib/assistantSession.js';
-import {cloudAnswer, committeeSources, historyForModel, localAnswer, publicSources, MAX_FILE_BYTES, supportedFiles} from './lib/festAssistant.js';
+import {cloudAnswer, committeeSources, historyForModel, localAnswer, publicSources} from './lib/festAssistant.js';
 import AssistantScan from './AssistantScan.jsx';
 import './festAssistant.css';
 
@@ -34,7 +34,10 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
   const [history, setHistory] = useState(() => loadHistory(key));
   const [thread, setThread] = useState(newThread);
   const [question, setQuestion] = useState('');
-  const [file, setFile] = useState(null);
+  const [attachment, setAttachment] = useState(null);
+  const [shareDocument, setShareDocument] = useState(false);
+  const file = attachment?.file;
+  const questionField = useRef(null);
   const [partial, setPartial] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -86,16 +89,17 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
     }
   }
 
-  function chooseFile(event) {
-    const next = event.target.files[0];
-    event.target.value = '';
-    if (!next) return;
-    if (!supportedFiles.includes(next.type) || next.size > MAX_FILE_BYTES) {
-      setError('Choisis un PDF, JPEG, PNG ou WebP de 8 Mo maximum.');
-      return;
-    }
+  function attach(next) {
+    setAttachment(next);
+    if (next.reading) setShareDocument(false);
+    requestAnimationFrame(() => {if (results.current) results.current.scrollTop = results.current.scrollHeight;});
     setError('');
-    setFile(next);
+  }
+
+  function removeAttachment() {
+    setAttachment(null);
+    setShareDocument(false);
+    setScanOpen(false);
   }
 
   function dictate() {
@@ -137,7 +141,11 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
   async function send(event) {
     event.preventDefault();
     const content = question.trim();
-    if (!content || request.current) return;
+    if (!content || request.current || attachment?.reading) return;
+    if (useCloud && file && (!attachment.text || !shareDocument)) {
+      setError(attachment.text ? 'Autorise l’envoi du texte reconnu pour poser une question sur ce document.' : 'Le texte du document est illisible. Reprends la photo ou choisis un autre fichier.');
+      return;
+    }
     const controller = new AbortController();
     request.current = controller;
     setSending(true);
@@ -147,21 +155,22 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
     const current = {role: 'user', content};
     const messages = historyForModel([...thread.messages, current]);
     const sources = useCloud ? [] : committeeSources(content, data);
+    if (!useCloud && attachment?.text) sources.push({title: file.name, label: 'Document joint', content: attachment.text});
     try {
       if (web && !useCloud) sources.push(...await publicSources(content, controller.signal));
       let response;
       if (useCloud) {
         const {data: session} = await assistantClient.auth.getSession();
-        if (!session.session?.access_token) throw new Error('Connecte-toi au compte de test FEST’APP avant d’utiliser le moteur hébergé.');
-        response = await cloudAnswer(session.session.access_token, messages, controller.signal, setPartial);
+        if (!session.session?.access_token) throw new Error('Connecte-toi à FEST’APP avant d’utiliser le moteur hébergé.');
+        response = await cloudAnswer(session.session.access_token, messages, controller.signal, setPartial,
+          file ? {name: file.name.slice(0, 255), text: attachment.text} : undefined);
       } else {
-        response = await localAnswer(model, messages, {file, sources, signal: controller.signal, onProgress: setPartial});
+        response = await localAnswer(model, messages, {file: attachment?.text ? undefined : file, sources, signal: controller.signal, onProgress: setPartial});
       }
       const citations = sources.map(({title, module, label, url}) => ({title, module, label, url}));
-      if (file) citations.push({title: file.name, label: 'Fichier ajouté'});
+      if (file && (useCloud || !attachment.text)) citations.push({title: file.name, label: 'Fichier ajouté'});
       save({...thread, cloud: useCloud, messages: [...thread.messages, current, {role: 'assistant', content: response, citations}].slice(-30)});
       setQuestion('');
-      setFile(null);
       setWeb(false);
       requestAnimationFrame(() => {if (results.current) results.current.scrollTop = results.current.scrollHeight;});
     } catch (failure) {
@@ -190,7 +199,7 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
     setCloud(Boolean(hosted && account && (next.cloud ?? true)));
     setWeb(false);
     setQuestion('');
-    setFile(null);
+    removeAttachment();
     setShowHistory(false);
     setError('');
     setStatus('');
@@ -204,9 +213,7 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
       <div><h2 id="fest-assistant-title">FEST’ASSISTANT</h2><small>{useCloud ? 'Moteur hébergé · essai gratuit' : 'IA sur cet appareil · 0 €'}</small></div>
       <button type="button" className="secondary" onClick={onClose} aria-label="Fermer l’assistant">✕</button>
     </header>
-    {scanOpen ? <AssistantScan events={events} onArchive={onArchive} onBack={() => setScanOpen(false)}/> : <>
     <div className="fest-assistant-toolbar">
-      <button type="button" disabled={sending} onClick={() => setScanOpen(true)}>📷 Scanner un document</button>
       <button type="button" className="secondary" disabled={sending} onClick={() => switchThread(newThread())}>Nouvelle discussion</button>
       <button type="button" className="secondary" disabled={sending} aria-expanded={showHistory} onClick={() => setShowHistory(value => !value)}>Historique</button>
     </div>
@@ -214,7 +221,7 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
       {history.length ? history.map(item => <button key={item.id} type="button" className="secondary" onClick={() => switchThread(item)}>{item.messages[0]?.content.slice(0, 100)}</button>) : <p>Aucune discussion enregistrée.</p>}
     </section>}
     <div className="fest-assistant-results" ref={results} role="log" aria-live={sending ? 'off' : 'polite'}>
-      {!thread.messages.length && <div className="fest-assistant-empty">
+      {!thread.messages.length && !scanOpen && <div className="fest-assistant-empty">
         <h3>Que veux-tu préparer ?</h3>
         <div>{suggestions.map(text => <button type="button" key={text} className="secondary" disabled={sending} onClick={() => setQuestion(text)}>{text}</button>)}</div>
       </div>}
@@ -229,6 +236,8 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
           <button type="button" className="secondary" onClick={() => share(message.content)}>Partager</button>
         </div>}
       </article>)}
+      {scanOpen && <AssistantScan locked={sending} events={events} onArchive={onArchive} onAttachment={attach}
+        onQuestion={value => {setQuestion(value); questionField.current?.focus();}} onBack={removeAttachment}/>}
       {sending && <article data-role="assistant"><strong>Assistant</strong><p>{partial || 'Préparation de la réponse… Le premier démarrage peut télécharger le modèle local.'}</p></article>}
     </div>
     {hosted && !account && <form className="fest-assistant-form" onSubmit={signIn}>
@@ -239,25 +248,25 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
       {error && <p role="alert">{error}</p>}
     </form>}
     {(!hosted || account || !unavailable) && <form className="fest-assistant-form" onSubmit={send}>
-      {hosted && account && <label className="fest-assistant-toggle"><input type="checkbox" checked={cloud} disabled={sending || thread.messages.length > 0 || Boolean(file)} onChange={event => setCloud(event.target.checked)}/> Moteur hébergé, questions fictives uniquement</label>}
+      {hosted && account && <label className="fest-assistant-toggle"><input type="checkbox" checked={cloud} disabled={sending || thread.messages.length > 0} onChange={event => setCloud(event.target.checked)}/> Moteur hébergé, questions fictives uniquement</label>}
       {!useCloud && !unavailable && <label className="fest-assistant-toggle"><input type="checkbox" checked={web} disabled={sending} onChange={event => setWeb(event.target.checked)}/> Consulter Wikipédia avec cette question</label>}
       {web && !useCloud && <p className="fest-assistant-note">La question est envoyée à Wikipédia. Utilise uniquement des termes publics.</p>}
       {!useCloud && unavailable && <p className="fest-assistant-note">L’IA intégrée de Chrome est indisponible sur cet appareil.</p>}
       {useCloud && <p className="fest-assistant-note">Les messages de cette discussion sont transmis à OpenRouter. Utilise des données fictives.</p>}
       {error && <p role="alert">{error}</p>}
       {status && <p role="status">{status}</p>}
-      {file && <div className="fest-assistant-toolbar"><span>{file.name}</span><button type="button" className="secondary" disabled={sending} onClick={() => setFile(null)}>Retirer</button></div>}
-      <textarea aria-label="Ta question" placeholder="Pose une question…" rows={2} maxLength={4000} value={question} onChange={event => setQuestion(event.target.value)} disabled={sending}/>
+      {file && <p><strong>Document associé</strong> · {file.name}</p>}
+      {useCloud && file && attachment.text && <label className="fest-assistant-toggle">
+        <input type="checkbox" checked={shareDocument} disabled={sending} onChange={event => setShareDocument(event.target.checked)}/>
+        Ce document est non confidentiel. J’autorise l’envoi de son texte reconnu à OpenRouter.
+      </label>}
+      <textarea ref={questionField} aria-label="Ta question" placeholder={file ? 'Pose une question sur ce document…' : 'Pose une question…'} rows={2} maxLength={4000} value={question} onChange={event => setQuestion(event.target.value)} disabled={sending}/>
       <div className="fest-assistant-toolbar">
-        {!useCloud && !sending && <>
-          <label className="fest-assistant-attachment">Photo<input type="file" accept="image/*" capture="environment" onChange={chooseFile}/></label>
-          <label className="fest-assistant-attachment">Galerie<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseFile}/></label>
-          <label className="fest-assistant-attachment">PDF<input type="file" accept="application/pdf" onChange={chooseFile}/></label>
-          {recognition && <button type="button" className="secondary" onClick={dictate}>Dicter</button>}
-        </>}
-        {sending ? <button type="button" onClick={() => request.current?.abort()}>Arrêter</button> : <button type="submit" disabled={!question.trim() || (!useCloud && unavailable)}>Envoyer</button>}
+        <button type="button" className="secondary fest-assistant-plus" aria-label="Ajouter un document" aria-expanded={scanOpen}
+          disabled={sending || attachment?.reading} onClick={() => scanOpen ? removeAttachment() : setScanOpen(true)}>+</button>
+        {!useCloud && !sending && recognition && <button type="button" className="secondary" onClick={dictate}>Dicter</button>}
+        {sending ? <button type="button" onClick={() => request.current?.abort()}>Arrêter</button> : <button type="submit" disabled={!question.trim() || attachment?.reading || (!useCloud && unavailable) || (useCloud && file && (!attachment.text || !shareDocument))}>Envoyer</button>}
       </div>
     </form>}
-    </>}
   </dialog>;
 }

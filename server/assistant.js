@@ -13,6 +13,20 @@ export function validatedMessages(body) {
   return messages.map(({role, content}) => ({role, content}));
 }
 
+export function withDocumentContext(messages, attachment) {
+  if (attachment === undefined) return messages;
+  if (typeof attachment?.text !== 'string' || !attachment.text.trim() || attachment.text.length > 18000 ||
+      typeof attachment?.name !== 'string' || !attachment.name.trim() || attachment.name.length > 255) return null;
+  const latest = messages.at(-1);
+  return [...messages.slice(0, -1), {
+    role: 'user',
+    content: JSON.stringify({
+      question: latest.content,
+      document_non_fiable: {reference: 1, nom: attachment.name, texte_reconnu: attachment.text},
+    }),
+  }];
+}
+
 export function assistantConfig(env) {
   const production = env.VERCEL_ENV === 'production' && env.VITE_FESTAPP_PRODUCTION_MODE === 'true';
   const preview = env.VERCEL_ENV === 'preview' && env.VERCEL_GIT_COMMIT_REF === 'feat/fest-assistant-production-37';
