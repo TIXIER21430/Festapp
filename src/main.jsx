@@ -24,6 +24,8 @@ import FestivalSettings from "./FestivalSettings.jsx";
 import EventTill from "./EventTill.jsx";
 import EventReport from "./EventReport.jsx";
 import BottomNavigation from "./BottomNavigation.jsx";
+import FestAssistant from "./FestAssistant.jsx";
+import {useAssistantAccount} from "./lib/useAssistantAccount.js";
 import Meetings from "./Meetings.jsx";
 import ShoppingList from "./ShoppingList.jsx";
 import KegCreator from "./KegCreator.jsx";
@@ -103,6 +105,9 @@ function load(){
  return {...result,fresh,data:{...result.data,recipes:addMissingRecipeDrafts(result.data.recipes||[]).recipes}};
 }
 function App(){
+ const [assistantOpen,setAssistantOpen]=useState(false);
+ const assistantEnabled=import.meta.env.VITE_FEST_ASSISTANT_PREVIEW==="true";
+ const assistantAccount=useAssistantAccount(assistantEnabled);
  const [initialStorage]=useState(load);
  const [initialNeedsStorage]=useState(()=>readDemoVolunteerNeeds(localStorage));
  const [initialEcocupStorage]=useState(()=>readDemoEcocupSettings(localStorage));
@@ -845,7 +850,8 @@ function App(){
  </section>
  </details>
  <section className="print-sheet" aria-label="Planning imprimable des bénévoles"><h1>FEST’APP — Planning bénévoles</h1><h2>{printEvent?.values[0]||"Manifestation non sélectionnée"}</h2><p>{printEvent?.values[1]?"Date : "+printEvent.values[1]:"Date non renseignée"} · {printEvent?.values[2]||"Lieu non renseigné"}</p><table><thead><tr><th>Horaires</th><th>Bénévole</th><th>Poste</th></tr></thead><tbody>{(printSchedule?.scheduled||[]).map(r=><tr key={r.id}><td>{r.time}</td><td>{r.name}</td><td>{r.post||"À préciser"}</td></tr>)}</tbody></table>{printSchedule?.unscheduled.length>0&&<><h3>Horaires à préciser</h3><table><thead><tr><th>Bénévole</th><th>Poste</th><th>Créneau saisi</th></tr></thead><tbody>{printSchedule.unscheduled.map(r=><tr key={r.id}><td>{r.name}</td><td>{r.post||"À préciser"}</td><td>{r.time||"Non renseigné"}</td></tr>)}</tbody></table></>}<p className="print-footer">Document issu de la démonstration locale FEST’APP — vérifier les affectations avant affichage.</p></section>
- <BottomNavigation onMeetings={openMeetings} meetingsOpen={meetingsOpen} onHome={goToHome} onOpenModule={openModule} onSettings={()=>settingsOpen?setSettingsOpen(false):openSettings()} settingsOpen={settingsOpen} orgTodosOpen={orgTodosOpen} onToggleOrgTodos={()=>setOrgTodosOpen(open=>!open)} tasks={data.tasks||[]} events={eventOptions} onAddTodo={addQuickTodo} onToggleTodo={toggleTaskDone} readOnly={demoReadOnly}/>
+ {assistantEnabled&&assistantAccount&&<FestAssistant key={assistantAccount} open={assistantOpen} onClose={()=>setAssistantOpen(false)} data={data} account={assistantAccount} onSource={module=>{setAssistantOpen(false);openModule(module);}}/>}
+ <BottomNavigation onAssistant={assistantEnabled&&assistantAccount?()=>setAssistantOpen(true):undefined} onMeetings={openMeetings} meetingsOpen={meetingsOpen} onHome={goToHome} onOpenModule={openModule} onSettings={()=>settingsOpen?setSettingsOpen(false):openSettings()} settingsOpen={settingsOpen} orgTodosOpen={orgTodosOpen} onToggleOrgTodos={()=>setOrgTodosOpen(open=>!open)} tasks={data.tasks||[]} events={eventOptions} onAddTodo={addQuickTodo} onToggleTodo={toggleTaskDone} readOnly={demoReadOnly}/>
  </main>
 }
 createRoot(document.getElementById("root")).render(<ProductionGate><App/></ProductionGate>);
