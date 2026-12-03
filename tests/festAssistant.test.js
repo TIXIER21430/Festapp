@@ -145,3 +145,13 @@ test('the current document is carried on both initial and follow-up questions as
   assert.equal(withDocumentContext([user('Total ?')], {name: 'x', text: 'x'.repeat(18001)}), null);
   assert.deepEqual(withDocumentContext([user('Bonjour')], undefined), [user('Bonjour')]);
 });
+
+test('visual follow-up sends the complete JPEG as image content and rejects remote URLs', async () => {
+  const {withDocumentContext} = await import('../server/assistant.js');
+  const messages = [user('Décris la photo'), reply('Une affiche'), user('De quelle couleur est le triangle ?')];
+  const image = 'data:image/jpeg;base64,/9j/AAAA';
+  const contextual = withDocumentContext(messages, {name: 'affiche.jpg', image});
+  assert.deepEqual(contextual.at(-1).content[1], {type: 'image_url', image_url: {url: image}});
+  assert.equal(JSON.parse(contextual.at(-1).content[0].text).question, messages.at(-1).content);
+  assert.equal(withDocumentContext(messages, {name: 'affiche.jpg', image: 'https://example.com/image.jpg'}), null);
+});

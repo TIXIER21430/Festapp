@@ -15,16 +15,22 @@ export function validatedMessages(body) {
 
 export function withDocumentContext(messages, attachment) {
   if (attachment === undefined) return messages;
-  if (typeof attachment?.text !== 'string' || !attachment.text.trim() || attachment.text.length > 18000 ||
-      typeof attachment?.name !== 'string' || !attachment.name.trim() || attachment.name.length > 255) return null;
+  if (typeof attachment?.name !== 'string' || !attachment.name.trim() || attachment.name.length > 255) return null;
+  const {text = '', image} = attachment;
+  if (typeof text !== 'string' || text.length > 18000) return null;
+  if (image !== undefined && (typeof image !== 'string' || image.length > 2400000 ||
+      !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(image))) return null;
+  if (!text.trim() && !image) return null;
   const latest = messages.at(-1);
-  return [...messages.slice(0, -1), {
-    role: 'user',
-    content: JSON.stringify({
-      question: latest.content,
-      document_non_fiable: {reference: 1, nom: attachment.name, texte_reconnu: attachment.text},
-    }),
-  }];
+  const context = JSON.stringify({
+    question: latest.content,
+    document_non_fiable: {reference: 1, nom: attachment.name, texte_reconnu: text},
+  });
+  const content = image ? [
+    {type: 'text', text: context},
+    {type: 'image_url', image_url: {url: image}},
+  ] : context;
+  return [...messages.slice(0, -1), {role: 'user', content}];
 }
 
 export function assistantConfig(env) {

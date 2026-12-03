@@ -1,6 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {assistantClient} from './lib/assistantSession.js';
-import {cloudAnswer, committeeSources, historyForModel, localAnswer, publicSources} from './lib/festAssistant.js';
+import {cloudAnswer, committeeSources, historyForModel, localAnswer, photographForModel, publicSources} from './lib/festAssistant.js';
 import AssistantScan from './AssistantScan.jsx';
 import './festAssistant.css';
 
@@ -37,6 +37,9 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
   const [attachment, setAttachment] = useState(null);
   const [shareDocument, setShareDocument] = useState(false);
   const file = attachment?.file;
+  const isPhoto = Boolean(file?.type.startsWith('image/'));
+  const documentReadable = isPhoto || Boolean(attachment?.text);
+  const encodedPhoto = useRef(null);
   const questionField = useRef(null);
   const [partial, setPartial] = useState('');
   const [sending, setSending] = useState(false);
@@ -91,13 +94,14 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
 
   function attach(next) {
     setAttachment(next);
-    if (next.reading) setShareDocument(false);
+    if (next.reading) {setShareDocument(false); encodedPhoto.current = null;}
     requestAnimationFrame(() => {if (results.current) results.current.scrollTop = results.current.scrollHeight;});
     setError('');
   }
 
   function removeAttachment() {
     setAttachment(null);
+    encodedPhoto.current = null;
     setShareDocument(false);
     setScanOpen(false);
   }
@@ -141,9 +145,9 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
   async function send(event) {
     event.preventDefault();
     const content = question.trim();
-    if (!content || request.current || attachment?.reading) return;
-    if (useCloud && file && (!attachment.text || !shareDocument)) {
-      setError(attachment.text ? 'Autorise l’envoi du texte reconnu pour poser une question sur ce document.' : 'Le texte du document est illisible. Reprends la photo ou choisis un autre fichier.');
+    if (!content || request.current || (!isPhoto && attachment?.reading)) return;
+    if (useCloud && file && (!documentReadable || !shareDocument)) {
+      setError(documentReadable ? 'Autorise l’envoi de ce document pour poser une question dessus.' : 'Le texte du document est illisible. Reprends la photo ou choisis un autre fichier.');
       return;
     }
     const controller = new AbortController();
@@ -162,10 +166,11 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
       if (useCloud) {
         const {data: session} = await assistantClient.auth.getSession();
         if (!session.session?.access_token) throw new Error('Connecte-toi à FEST’APP avant d’utiliser le moteur hébergé.');
+        if (isPhoto && !encodedPhoto.current) encodedPhoto.current = await photographForModel(file);
         response = await cloudAnswer(session.session.access_token, messages, controller.signal, setPartial,
-          file ? {name: file.name.slice(0, 255), text: attachment.text} : undefined);
+          file ? {name: file.name.slice(0, 255), text: isPhoto ? '' : attachment.text, image: isPhoto ? encodedPhoto.current : undefined} : undefined);
       } else {
-        response = await localAnswer(model, messages, {file: attachment?.text ? undefined : file, sources, signal: controller.signal, onProgress: setPartial});
+        response = await localAnswer(model, messages, {file: isPhoto || !attachment?.text ? file : undefined, sources, signal: controller.signal, onProgress: setPartial});
       }
       const citations = sources.map(({title, module, label, url}) => ({title, module, label, url}));
       if (file && (useCloud || !attachment.text)) citations.push({title: file.name, label: 'Fichier ajouté'});
@@ -256,16 +261,16 @@ export default function FestAssistant({open, onClose, data, onSource, onArchive,
       {error && <p role="alert">{error}</p>}
       {status && <p role="status">{status}</p>}
       {file && <p><strong>Document associé</strong> · {file.name}</p>}
-      {useCloud && file && attachment.text && <label className="fest-assistant-toggle">
+      {useCloud && file && documentReadable && <label className="fest-assistant-toggle">
         <input type="checkbox" checked={shareDocument} disabled={sending} onChange={event => setShareDocument(event.target.checked)}/>
-        Ce document est non confidentiel. J’autorise l’envoi de son texte reconnu à OpenRouter.
+        {isPhoto ? 'Cette photo est non confidentielle. J’autorise l’envoi de l’image à OpenRouter.' : 'Ce document est non confidentiel. J’autorise l’envoi de son texte reconnu à OpenRouter.'}
       </label>}
       <textarea ref={questionField} aria-label="Ta question" placeholder={file ? 'Pose une question sur ce document…' : 'Pose une question…'} rows={2} maxLength={4000} value={question} onChange={event => setQuestion(event.target.value)} disabled={sending}/>
       <div className="fest-assistant-toolbar">
         <button type="button" className="secondary fest-assistant-plus" aria-label="Ajouter un document" aria-expanded={scanOpen}
           disabled={sending || attachment?.reading} onClick={() => scanOpen ? removeAttachment() : setScanOpen(true)}>+</button>
         {!useCloud && !sending && recognition && <button type="button" className="secondary" onClick={dictate}>Dicter</button>}
-        {sending ? <button type="button" onClick={() => request.current?.abort()}>Arrêter</button> : <button type="submit" disabled={!question.trim() || attachment?.reading || (!useCloud && unavailable) || (useCloud && file && (!attachment.text || !shareDocument))}>Envoyer</button>}
+        {sending ? <button type="button" onClick={() => request.current?.abort()}>Arrêter</button> : <button type="submit" disabled={!question.trim() || (!isPhoto && attachment?.reading) || (!useCloud && unavailable) || (useCloud && file && (!documentReadable || !shareDocument))}>Envoyer</button>}
       </div>
     </form>}
   </dialog>;

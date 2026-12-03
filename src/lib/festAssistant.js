@@ -89,6 +89,27 @@ export async function localAnswer(model, messages, {file, sources, signal, onPro
   }
 }
 
+export async function photographForModel(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const drawing = canvas.getContext('2d');
+    drawing.fillStyle = '#fff';
+    drawing.fillRect(0, 0, canvas.width, canvas.height);
+    drawing.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const image = canvas.toDataURL('image/jpeg', 0.82);
+    if (!image.startsWith('data:image/jpeg;base64,') || image.length > 2400000) {
+      throw new Error('Photo trop lourde pour le moteur gratuit.');
+    }
+    return image;
+  } finally {
+    bitmap.close();
+  }
+}
+
 export async function cloudAnswer(token, messages, signal, onProgress, attachment) {
   const response = await fetch('/api/assistant/chat', {
     method: 'POST', signal,
