@@ -29,10 +29,12 @@ export default function EventReport({data,eventId,readOnly=false,onAddNote,onAdd
   try{onAddNote({type:noteType,subject,details});setSubject('');setDetails('');setStatus('Note ajoutée au compte rendu et à la sauvegarde locale.');}
   catch(error){setStatus('⚠ '+error.message);}
  }
- function saveExpense(e){
+ async function saveExpense(e){
   e.preventDefault();
-  try{onAddExpense({label:expenseLabel,amount:expenseAmount});setExpenseLabel('');setExpenseAmount('');setStatus('Dépense provisoire ajoutée aux finances de cette fête.');}
+  if(busy)return;setBusy(true);
+  try{await onAddExpense({label:expenseLabel,amount:expenseAmount});setExpenseLabel('');setExpenseAmount('');setStatus('Dépense provisoire ajoutée aux finances de cette fête.');}
   catch(error){setStatus('⚠ '+error.message);}
+  finally{setBusy(false);}
  }
  async function makeFile(){
   const blob=await makeEventReportDocx(report);
